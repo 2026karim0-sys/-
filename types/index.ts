@@ -1,8 +1,5 @@
 // Re-export all types from sub-files for easy importing
 
-// Database models (from supabase-database.ts)
-export * from './database-models';
-
 // Basic types first (no dependencies)
 export * from './common';
 export * from './ui';
@@ -30,4 +27,4 @@ export * from './activityLog';
 export * from './sync';
 
 // Database types including Product
-export type { Product } from './supabase-helpers';
+export type { Product } from './database';
