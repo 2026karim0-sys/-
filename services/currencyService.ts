@@ -19,7 +19,7 @@ export const CurrencyService = {
             .from('currencies')
             .select('*')
             .eq('is_active', true)
-            .order('name');
+            .order('name_ar');
 
         if (error) throw error;
         return data || [];
@@ -54,7 +54,9 @@ export const CurrencyService = {
             .from('exchange_rates')
             .select('*')
             .eq('company_id', companyId)
-            .or(`valid_to.is.null,valid_to.gt.${now}`)
+            .eq('company_id', companyId)
+            // Get latest rates (could filter by date if needed, but for now just latest)
+            .order('date', { ascending: false })
             .order('created_at', { ascending: false });
 
         if (error) throw error;
@@ -93,25 +95,13 @@ export const CurrencyService = {
     /**
      * إضافة/تحديث سعر صرف
      */
-    async setExchangeRate(exchangeRate: InsertType<ExchangeRate>): Promise<ExchangeRate> {
-        // 1. أولاً، نغلق السعر القديم لنفس الزوج من العملات
-        const now = new Date().toISOString();
-
-        await supabase
-            .from('exchange_rates')
-            .update({ valid_to: now } as never)
-            .eq('company_id', exchangeRate.company_id)
-            .eq('from_currency', exchangeRate.from_currency)
-            .eq('to_currency', exchangeRate.to_currency)
-            .is('valid_to', null);
-
-        // 2. إضافة السعر الجديد
+    async setExchangeRate(exchangeRate: InsertType<'exchange_rates'>): Promise<ExchangeRate> {
+        // Just insert the new rate. History is preserved by date/created_at.
         const { data, error } = await supabase
             .from('exchange_rates')
             .insert({
                 ...exchangeRate,
-                valid_from: now,
-                valid_to: null
+                date: new Date().toISOString().split('T')[0], // Ensure date is set
             } as never)
             .select()
             .single();

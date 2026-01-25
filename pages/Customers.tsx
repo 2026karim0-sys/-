@@ -15,10 +15,16 @@ import {
   FileText, PieChart, ShieldCheck, Mail, Phone, Settings2, Download, Star, TrendingUp
 } from 'lucide-react';
 import { Customer } from '../types';
+import LoadingScreen from '../components/Common/LoadingScreen';
 
 const Customers: React.FC = () => {
   const { showNotification } = useApp();
-  const { customers, customerCategories, addCustomer, updateCustomer, deleteCustomer, addCustomerCategory } = useSales();
+  const { customers, customerCategories, addCustomer, updateCustomer, deleteCustomer, addCustomerCategory, loading } = useSales();
+
+  // Loading Guard
+  if (loading) {
+    return <LoadingScreen />;
+  }
 
   const handleDelete = (id: string) => {
     if (window.confirm('هل أنت متأكد من حذف هذا العميل؟ لا يمكن التراجع عن هذا الإجراء.')) {
@@ -47,11 +53,11 @@ const Customers: React.FC = () => {
   }), [customers]);
 
   const filteredData = useMemo(() => {
-    const q = searchQuery.toLowerCase();
+    const q = (searchQuery || '').toLowerCase();
     return customers.filter(c =>
-      c.name.toLowerCase().includes(q) ||
-      c.companyName.toLowerCase().includes(q) ||
-      c.phone.includes(q)
+      (c.name || '').toLowerCase().includes(q) ||
+      (c.companyName || '').toLowerCase().includes(q) ||
+      (c.phone || '').includes(q)
     );
   }, [customers, searchQuery]);
 

@@ -29,11 +29,15 @@ import * as users from './companyUsers';
 import * as diagnostics from './companyDiagnostics';
 import { mapSupabaseCompany } from './mappers';
 import { clearCache } from './cache';
-import { supabase, generateUUID, getCurrentTimestamp } from '../../lib/supabaseClient';
+import { supabase } from '../../lib/supabase';
 import { CompanyData, UserProfile } from './types';
 import { profileService } from '../profileService';
-import { authService } from '../authService';
+import { authService } from '../auth';
 import { getCachedProfile, setCachedProfile } from './cache';
+
+// Helper functions
+const generateUUID = (): string => crypto.randomUUID();
+const getCurrentTimestamp = (): string => new Date().toISOString();
 
 export const companyService = {
     // Core operations
@@ -52,7 +56,7 @@ export const companyService = {
         if (cached) return cached;
 
         try {
-            const user = await authService.getCurrentUser();
+            const { data: { user } } = await supabase.auth.getUser();
             if (!user) return null;
 
             const companyId = await this.getCompanyId();

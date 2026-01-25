@@ -19,15 +19,4 @@ export interface Supplier {
     updatedAt?: string;
 }
 
-export interface SupplierPayment {
-    id: string;
-    voucherNumber: string;
-    supplierId: string;
-    supplierName: string;
-    date: string;
-    amount: number;
-    paymentMethod: 'cash' | 'bank' | 'check';
-    reference?: string;
-    notes?: string;
-    appliedToInvoices?: string[];
-}
+

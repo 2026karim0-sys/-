@@ -1,13 +1,27 @@
-
 import { useState, useMemo, useCallback } from 'react';
-import { PurchaseItem, InventoryItem } from '../types';
+import { PurchaseItem } from '../types/purchases';
 
-export const usePurchaseForm = (initialItems: PurchaseItem[] = []) => {
+interface InventoryItem {
+  id: string;
+  name: string;
+  cost?: number;
+  price?: number;
+  // ...
+}
+
+export const usePurchaseForm = (defaultTaxRate: number = 15, initialItems: PurchaseItem[] = []) => {
   const [items, setItems] = useState<PurchaseItem[]>(initialItems);
 
+  const calculateItemValues = (quantity: number, cost: number, rate: number) => {
+    const subtotal = quantity * cost;
+    const taxAmount = subtotal * (rate / 100);
+    const total = subtotal + taxAmount;
+    return { subtotal, taxAmount, total };
+  };
+
   const totals = useMemo(() => {
-    const subTotal = items.reduce((sum, item) => sum + (item.quantity * (item.costPrice || 0)), 0);
-    const taxTotal = subTotal * 0.15; // الضريبة الافتراضية 15%
+    const subTotal = items.reduce((sum, item) => sum + (item.quantity * item.costPrice), 0);
+    const taxTotal = items.reduce((sum, item) => sum + (item.taxAmount || 0), 0);
     return {
       subTotal,
       taxTotal,
@@ -17,43 +31,62 @@ export const usePurchaseForm = (initialItems: PurchaseItem[] = []) => {
   }, [items]);
 
   const addItem = useCallback((inventoryItem: InventoryItem, warehouseId: string) => {
-    const existing = items.find(i => i.itemId === inventoryItem.id && i.warehouseId === warehouseId);
+    const existing = items.find(i => i.productId === inventoryItem.id && i.warehouseId === warehouseId);
     if (existing) {
-      // دمج الأصناف المكررة
-      setItems(prev => prev.map(i => i.itemId === inventoryItem.id && i.warehouseId === warehouseId ? {
-        ...i,
-        quantity: i.quantity + 1,
-        tax: (i.quantity + 1) * (i.costPrice || 0) * 0.15,
-        total: (i.quantity + 1) * (i.costPrice || 0) * 1.15
-      } : i));
+      setItems(prev => prev.map(i => {
+        if (i.productId === inventoryItem.id && i.warehouseId === warehouseId) {
+          const newQty = i.quantity + 1;
+          const { taxAmount, total } = calculateItemValues(newQty, i.costPrice, i.taxRate || defaultTaxRate);
+          return {
+            ...i,
+            quantity: newQty,
+            taxAmount,
+            total
+          };
+        }
+        return i;
+      }));
     } else {
+      const itemCost = inventoryItem.cost || 0;
+      const { taxAmount, total } = calculateItemValues(1, itemCost, defaultTaxRate);
+
       const newItem: PurchaseItem = {
-        id: `PI-${Date.now()}-${Math.random()}`,
-        itemId: inventoryItem.id,
-        name: inventoryItem.name,
+        id: `PI-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        productId: inventoryItem.id,
+        productName: inventoryItem.name,
         quantity: 1,
-        costPrice: inventoryItem.cost || 0,
-        tax: (inventoryItem.cost || 0) * 0.15,
-        total: (inventoryItem.cost || 0) * 1.15,
+        costPrice: itemCost,
+        taxRate: defaultTaxRate,
+        taxAmount: taxAmount,
+        total: total,
         warehouseId: warehouseId
       };
       setItems(prev => [...prev, newItem]);
     }
-  }, [items]);
+  }, [items, defaultTaxRate]);
 
   const updateItem = useCallback((id: string, field: keyof PurchaseItem, value: any) => {
     setItems(prev => prev.map(item => {
       if (item.id === id) {
         const updatedItem = { ...item, [field]: value };
-        if (field === 'quantity' || field === 'costPrice') {
-          updatedItem.total = updatedItem.quantity * (updatedItem.costPrice || 0) * 1.15;
-          updatedItem.tax = updatedItem.quantity * (updatedItem.costPrice || 0) * 0.15;
+
+        if (field === 'quantity' || field === 'costPrice' || field === 'taxRate') {
+          const qty = field === 'quantity' ? value : item.quantity;
+          const cost = field === 'costPrice' ? value : item.costPrice;
+          const rate = field === 'taxRate' ? value : (item.taxRate || defaultTaxRate);
+
+          const { taxAmount, total } = calculateItemValues(Number(qty), Number(cost), Number(rate));
+          updatedItem.quantity = Number(qty);
+          updatedItem.costPrice = Number(cost);
+          updatedItem.taxRate = Number(rate);
+          updatedItem.taxAmount = taxAmount;
+          updatedItem.total = total;
         }
         return updatedItem;
       }
       return item;
     }));
-  }, []);
+  }, [defaultTaxRate]);
 
   const removeItem = useCallback((id: string) => {
     setItems(prev => prev.filter(i => i.id !== id));

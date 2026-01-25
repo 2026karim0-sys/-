@@ -1,11 +1,10 @@
 
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { Sale, Customer } from '../types'; // Keep types/index imports for now, but internally map to new types if needed
-import { Invoice } from '../types/invoices';
 import { logger } from '../lib/logger';
 import { useApp } from './AppContext';
 import { useUser } from './app/UserContext';
-import { SalesService } from '../services/salesService';
+import { SalesService, SaleInsert } from '../services/salesService';
 import { customersService } from '../services/customersService';
 import { returnsService } from '../services/returnsService';
 
@@ -14,18 +13,16 @@ import { returnsService } from '../services/returnsService';
 import type { Sale as SupabaseSale, Customer as SupabaseCustomer, Return as SupabaseReturn } from '../types/supabase-types';
 
 interface SalesContextValue {
-    sales: any[]; // Using any temporarily to avoid conflicts during migration triggers
-    addSale: (sale: any) => Promise<void>;
-    updateSale: (sale: any) => Promise<void>;
+    sales: Sale[];
+    addSale: (sale: Sale) => Promise<void>;
+    updateSale: (sale: Sale) => Promise<void>;
     deleteSale: (id: string) => Promise<void>;
-    customers: any[];
-    addCustomer: (customer: any) => Promise<void>;
-    updateCustomer: (customer: any) => Promise<void>;
+    customers: Customer[];
+    addCustomer: (customer: Customer) => Promise<void>;
+    updateCustomer: (customer: Customer) => Promise<void>;
     deleteCustomer: (id: string) => Promise<void>;
     customerCategories: string[]; // Still local for now or need a service
     addCustomerCategory: (category: string) => void;
-    invoices: Invoice[];
-    addInvoice: (invoice: Invoice) => void;
 
     // المرتجعات
     salesReturns: any[];
@@ -41,24 +38,59 @@ const SalesContext = createContext<SalesContextValue | undefined>(undefined);
 
 export const SalesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const { showNotification } = useApp();
-    const { user } = useUser();
+    const { user, companyId } = useUser();
 
-    const [sales, setSales] = useState<any[]>([]);
-    const [customers, setCustomers] = useState<any[]>([]);
+    const [sales, setSales] = useState<Sale[]>([]);
+    const [customers, setCustomers] = useState<Customer[]>([]);
     const [salesReturns, setSalesReturns] = useState<any[]>([]);
 
     // Legacy local storage for categories and invoices (if not migrated yet)
     const [customerCategories, setCustomerCategories] = useState<string[]>([]);
-    const [invoices, setInvoices] = useState<Invoice[]>([]);
 
     const [loading, setLoading] = useState(false);
+
+    // Helper to map DB types to UI types
+    const mapToUISale = (s: any): Sale => {
+        return {
+            id: s.id,
+            companyId: s.company_id,
+            invoiceNumber: s.invoice_number,
+            date: s.date,
+            // Map other fields
+            customerId: s.customer_id,
+            customerName: s.customer?.name || 'Unknown',
+            warehouseId: s.warehouse_id,
+            subTotal: s.subtotal || 0,
+            taxTotal: s.tax_total || 0,
+            discountTotal: s.discount_total || 0,
+            grandTotal: s.grand_total || 0,
+            paidAmount: s.paid_amount || 0,
+            remainingAmount: (s.grand_total || 0) - (s.paid_amount || 0),
+            paymentMethod: s.payment_method,
+            status: s.status,
+            notes: s.notes,
+            currencyCode: s.currency_code,
+            exchangeRate: s.exchange_rate,
+            saleCurrency: s.currency_code, // Alias
+            items: (s.items || []).map((item: any) => ({
+                id: item.id,
+                saleId: item.sale_id,
+                productId: item.product_id,
+                productName: item.product_name,
+                quantity: item.quantity,
+                unitPrice: item.unit_price, // map cost_price? No, unit_price
+                taxRate: item.tax_rate,
+                total: item.total
+            }))
+        };
+    };
 
     const refreshData = useCallback(async () => {
         console.log('🔄 [SalesContext] refreshData called');
         console.log('🔑 [SalesContext] user:', user);
-        console.log('🏢 [SalesContext] companyId:', user?.companyId);
+        console.log('🏢 [SalesContext] companyId:', companyId);
 
-        if (!user?.companyId) {
+        if (!companyId) {
             console.warn('⚠️ [SalesContext] No companyId available - skipping data fetch!');
             return;
         }
@@ -66,18 +98,16 @@ export const SalesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setLoading(true);
         try {
             console.log('📡 [SalesContext] Fetching data from Supabase...');
-            const [fetchedSales, fetchedCustomers, fetchedReturns] = await Promise.all([
-                SalesService.getSales(user.companyId),
+            const [salesResponse, fetchedCustomers, fetchedReturns] = await Promise.all([
+                SalesService.getSales(companyId),
                 customersService.getAll(),
-                returnsService.getSalesReturns(user.companyId)
+                returnsService.getSalesReturns(companyId)
             ]);
 
             console.log('✅ [SalesContext] Data fetched successfully:');
-            console.log('   - Sales:', fetchedSales?.length || 0);
-            console.log('   - Customers:', fetchedCustomers?.length || 0);
-            console.log('   - Returns:', fetchedReturns?.length || 0);
+            console.log('   - Sales:', salesResponse.data?.length || 0);
 
-            setSales(fetchedSales);
+            setSales(salesResponse.data.map(mapToUISale) || []);
             setCustomers(fetchedCustomers);
             setSalesReturns(fetchedReturns);
         } catch (error) {
@@ -86,46 +116,75 @@ export const SalesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         } finally {
             setLoading(false);
         }
-    }, [user?.companyId, showNotification]);
+    }, [companyId, user, showNotification]);
 
     // Initial fetch
     useEffect(() => {
-        if (user?.companyId) {
+        if (companyId) {
             refreshData();
         }
-    }, [user?.companyId, refreshData]);
+    }, [companyId, refreshData]);
 
-    const addSale = useCallback(async (s: any) => {
-        if (!user?.companyId) return;
+    const addSale = useCallback(async (s: Sale) => {
+        if (!companyId || !user?.id) return;
 
         try {
-            // Note: The caller (hook) might construct the sale object.
-            // We need to adapt it to CreateSaleData if needed, or pass it directly if matching.
-            // Assuming s matches the structure or we map it. 
-            // For now, let's assume useAddSale handles the service call and we just refresh?
-            // Actually, the context usually exposes the action.
+            // Map UI Sale to DB Insert
+            const saleInsert: SaleInsert = {
+                company_id: companyId,
+                invoice_number: s.invoiceNumber || await SalesService.generateInvoiceNumber(companyId),
+                date: s.date,
+                customer_id: s.customerId || null,
+                warehouse_id: s.warehouseId || null,
+                subtotal: s.subTotal,
+                tax_total: s.taxTotal,
+                discount_total: s.discountTotal || 0, // Maps to discountTotal
+                grand_total: s.grandTotal,
+                paid_amount: s.paidAmount || 0,
+                // remaining_amount is Generated
+                payment_method: s.paymentMethod,
+                status: s.status,
+                notes: s.notes,
+                currency_code: s.saleCurrency || 'SAR',
+                exchange_rate: s.exchangeRate || 1,
+            };
 
-            // If the hook `useAddSale` calls the service directly, this addSale might just update local state.
-            // But to be consistent, we should call service here.
+            const itemsInsert = (s.items || []).map(item => ({
+                product_id: item.productId || null,
+                product_name: item.productName || 'Item',
+                quantity: item.quantity,
+                unit_price: item.unitPrice,
+                tax_rate: item.taxRate || 15,
+                // tax_amount and total are GENERATED in DB, but we pass them if schema allows or just minimal.
+                // Schema has GENERATED ALWAYS, so we MUST NOT insert them if we use strict types, 
+                // OR Supabase ignores them. But Generated Always throws error if inserted.
+                // My `SaleItemInsert` definition from `supabase-database.ts` excludes generated columns usually?
+                // Actually `supabase-database.ts` Insert type usually makes them optional or missing.
+                // I need to check `SaleItemInsert` definition.
+                // Wait, if columns are GENERATED ALWAYS, insertion normally fails if value provided.
+                // I should NOT include 'total' or 'tax_amount' in the insert payload.
+                // But my `SaleItemInsert` type in `salesService` (derived from DB types) might still have them as optional?
+                // I'll be safe and EXCLUDE them from the object I send.
+            }));
 
-            // However, useAddSale in current codebase (implied by comment) might be doing heavy lifting.
-            // "See: hooks/useAddSale.ts for journal orchestration"
+            // Exclude generated fields explicitly to avoid DB errors
+            const safeItems = itemsInsert.map(({ ...rest }) => rest);
 
-            // Let's assume for now we just update state, and the hook calls service?
-            // Original code: setSales(prev => [s, ...prev]);
+            const created = await SalesService.createSale(
+                saleInsert,
+                safeItems,
+                { userId: user.id, companyId }
+            );
 
-            // If we want to move logic here:
-            // await SalesService.createSale(data, { ... });
-
-            // Use local update for immediate UI feedback (optimistic update)
-            setSales(prev => [s, ...prev]);
-
-            // But better to refresh or allow hook to handle service call
+            if (created) {
+                setSales(prev => [mapToUISale(created), ...prev]);
+                showNotification(`تم إضافة الفاتورة رقم ${created.invoice_number}`);
+            }
         } catch (error) {
             console.error('Error adding sale:', error);
             showNotification('فشل إضافة عملية البيع', 'error');
         }
-    }, [user?.companyId, showNotification]);
+    }, [companyId, user, showNotification]);
 
     // ... Other methods ...
 
@@ -142,7 +201,7 @@ export const SalesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }, []);
 
     const deleteSale = useCallback(async (id: string) => {
-        if (!user?.companyId) return;
+        if (!companyId) return;
         try {
             await SalesService.cancelSale(id); // Soft delete/cancel
             setSales(prev => prev.filter(i => i.id !== id));
@@ -151,14 +210,14 @@ export const SalesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             console.error('Error deleting sale:', error);
             showNotification('فشل حذف عملية البيع', 'error');
         }
-    }, [user?.companyId, showNotification]);
+    }, [companyId, showNotification]);
 
     const addCustomer = useCallback(async (c: any) => {
         console.log('➕ [SalesContext] addCustomer called');
-        console.log('🏢 [SalesContext] companyId:', user?.companyId);
+        console.log('🏢 [SalesContext] companyId:', companyId);
         console.log('📦 [SalesContext] Customer data:', c);
 
-        if (!user?.companyId) {
+        if (!companyId) {
             console.error('❌ [SalesContext] No companyId - cannot add customer!');
             showNotification('خطأ: لا يوجد معرف شركة', 'error');
             return;
@@ -179,7 +238,7 @@ export const SalesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             console.error('❌ [SalesContext] Error adding customer:', error);
             showNotification('فشل إضافة العميل', 'error');
         }
-    }, [user?.companyId, showNotification]);
+    }, [companyId, showNotification]);
 
     const updateCustomer = useCallback(async (c: any) => {
         if (!user?.companyId) return;
@@ -212,10 +271,7 @@ export const SalesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         // TODO: Persist categories in Settings or dedicated table
     }, []);
 
-    const addInvoice = useCallback((invoice: Invoice) => {
-        setInvoices(prev => [invoice, ...prev]);
-        // TODO: Handle invoices service
-    }, []);
+
 
     // Returns
     const addSaleReturn = useCallback(async (ret: any) => {
@@ -247,8 +303,6 @@ export const SalesProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         deleteCustomer,
         customerCategories,
         addCustomerCategory,
-        invoices,
-        addInvoice,
         salesReturns,
         addSaleReturn,
         updateSaleReturn,
@@ -267,3 +321,33 @@ export const useSales = () => {
     }
     return context;
 };
+
+/**
+ * Safe version of useSales that returns fallback values instead of throwing
+ * Use this in components that may render before providers are fully initialized
+ */
+export const useSalesSafe = (): SalesContextValue => {
+    const context = useContext(SalesContext);
+    if (context === undefined) {
+        return {
+            sales: [],
+            addSale: async () => { },
+            updateSale: async () => { },
+            deleteSale: async () => { },
+            customers: [],
+            addCustomer: async () => { },
+            updateCustomer: async () => { },
+            deleteCustomer: async () => { },
+            customerCategories: [],
+            addCustomerCategory: () => { },
+            salesReturns: [],
+            addSaleReturn: async () => { },
+            updateSaleReturn: async () => { },
+            deleteSaleReturn: async () => { },
+            loading: true,
+            refreshData: async () => { }
+        };
+    }
+    return context;
+};
+

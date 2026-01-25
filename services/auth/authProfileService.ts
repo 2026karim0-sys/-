@@ -15,7 +15,7 @@ export const ensureProfileExists = async (user: any): Promise<void> => {
         const { data: existingProfile } = await (supabase as any)
             .from('profiles')
             .select('id')
-            .eq('auth_user_id', user.id)
+            .eq('id', user.id)
             .single();
 
         if (!existingProfile) {
@@ -23,11 +23,11 @@ export const ensureProfileExists = async (user: any): Promise<void> => {
             const { error } = await (supabase as any)
                 .from('profiles')
                 .insert({
-                    auth_user_id: user.id,
+                    id: user.id,
                     email: user.email,
                     full_name: user.user_metadata?.name || user.email?.split('@')[0],
-                    phone: user.phone || user.user_metadata?.phone,
-                    status: 'active'
+                    role: 'user', // Default role
+                    // status: 'active' // Removed as it might not be in schema, use defaults
                 });
 
             if (error) console.error('❌ Failed to create profile:', error);
@@ -48,7 +48,8 @@ export const updateProfile = async (
         const { data: profile } = await (supabase as any)
             .from('profiles')
             .select('id')
-            .eq('auth_user_id', userId)
+            .select('id')
+            .eq('id', userId)
             .single();
 
         if (profile) {

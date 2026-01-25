@@ -1,12 +1,19 @@
 /**
  * أنواع TypeScript الخاصة بدليل الحسابات
+ * متوافقة مع قاعدة البيانات Supabase
  */
 
-// نوع الحساب الرئيسي
-export type AccountType = 'asset' | 'liability' | 'equity' | 'revenue' | 'expense';
+import { Database } from './supabase-database';
+
+// DB Row types
+export type AccountRow = Database['public']['Tables']['accounts']['Row'];
+export type AccountTypeRow = Database['public']['Tables']['account_types']['Row'];
+
+// نوع الحساب الرئيسي (from account_types table)
+export type AccountTypeCode = 'asset' | 'liability' | 'equity' | 'revenue' | 'expense';
 
 // تصنيف الحساب بالعربية
-export const AccountTypeLabels: Record<AccountType, string> = {
+export const AccountTypeLabels: Record<AccountTypeCode, string> = {
     asset: 'الأصول',
     liability: 'الخصوم',
     equity: 'حقوق الملكية',
@@ -15,7 +22,7 @@ export const AccountTypeLabels: Record<AccountType, string> = {
 };
 
 // ألوان كل نوع حساب
-export const AccountTypeColors: Record<AccountType, { bg: string; text: string; border: string }> = {
+export const AccountTypeColors: Record<AccountTypeCode, { bg: string; text: string; border: string }> = {
     asset: { bg: 'bg-blue-50 dark:bg-blue-900/20', text: 'text-blue-700 dark:text-blue-400', border: 'border-blue-200 dark:border-blue-800' },
     liability: { bg: 'bg-rose-50 dark:bg-rose-900/20', text: 'text-rose-700 dark:text-rose-400', border: 'border-rose-200 dark:border-rose-800' },
     equity: { bg: 'bg-purple-50 dark:bg-purple-900/20', text: 'text-purple-700 dark:text-purple-400', border: 'border-purple-200 dark:border-purple-800' },
@@ -23,20 +30,43 @@ export const AccountTypeColors: Record<AccountType, { bg: string; text: string; 
     expense: { bg: 'bg-amber-50 dark:bg-amber-900/20', text: 'text-amber-700 dark:text-amber-400', border: 'border-amber-200 dark:border-amber-800' }
 };
 
-// واجهة الحساب
+/**
+ * واجهة الحساب - يطابق جدول accounts في DB
+ * ملاحظة: DB يستخدم account_type_id كـ FK لجدول account_types
+ */
 export interface Account {
     id: string;
+    company_id: string;
     code: string;
     name: string;
+    account_type_id: string; // FK to account_types table
+    parent_id?: string | null;
+    level?: number | null;
+    is_header?: boolean | null;
+    allow_transactions?: boolean | null;
+    normal_balance: string; // 'debit' | 'credit'
+    opening_balance?: number | null;
+    current_balance?: number | null;
+    currency?: string | null;
+    is_active?: boolean | null;
+    created_at?: string;
+
+    // Joined data (from relations)
+    account_type?: AccountTypeRow;
+}
+
+/**
+ * Helper type for UI (camelCase)
+ */
+export interface AccountUI extends Account {
     nameEn?: string;
-    type: AccountType;
+    type?: AccountTypeCode; // Mapped from account_type
     parentId?: string;
-    level: number;
-    isActive: boolean;
-    balance: number;
+    isActive?: boolean;
+    balance?: number;
     description?: string;
-    createdAt: string;
-    updatedAt: string;
+    createdAt?: string;
+    updatedAt?: string;
 }
 
 // واجهة سطر دفتر الأستاذ
@@ -63,8 +93,9 @@ export interface AccountsSummary {
     netIncome: number;
 }
 
-// دليل الحسابات الافتراضي
-export const DEFAULT_ACCOUNTS: Omit<Account, 'id' | 'createdAt' | 'updatedAt'>[] = [
+// دليل الحسابات الافتراضي (للعرض في UI)
+// ملاحظة: هذه القيم للعرض فقط وليست للإدخال المباشر في DB
+export const DEFAULT_ACCOUNTS: Partial<AccountUI>[] = [
     // الأصول
     { code: '1000', name: 'الأصول', type: 'asset', level: 0, isActive: true, balance: 0 },
     { code: '1100', name: 'الأصول المتداولة', type: 'asset', parentId: '1000', level: 1, isActive: true, balance: 0 },
@@ -104,3 +135,4 @@ export const DEFAULT_ACCOUNTS: Omit<Account, 'id' | 'createdAt' | 'updatedAt'>[]
     { code: '5240', name: 'تسويق وإعلان', type: 'expense', parentId: '5200', level: 2, isActive: true, balance: 0 },
     { code: '5250', name: 'صيانة', type: 'expense', parentId: '5200', level: 2, isActive: true, balance: 0 },
 ];
+

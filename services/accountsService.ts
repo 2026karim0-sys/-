@@ -1,10 +1,31 @@
 /**
  * Accounts Service - خدمة شجرة الحسابات
+ * Supabase Only - بدون localStorage
  */
 
-import { db, generateUUID, getCurrentTimestamp } from '../lib/localStorageClient';
-import { companyService } from './companyService';
+import { supabase } from '../lib/supabase';
 import { Account, AccountInsert, AccountUpdate, AccountBalance, TrialBalanceRow } from '../types/accounting';
+
+// Helper functions
+const generateUUID = (): string => crypto.randomUUID();
+const getCurrentTimestamp = (): string => new Date().toISOString();
+
+// Get company ID from user metadata or context
+const getCompanyId = async (): Promise<string | null> => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
+
+    // Try to get from user_companies
+    const { data } = await supabase
+        .from('user_companies')
+        .select('company_id')
+        .eq('user_id', user.id)
+        .eq('is_active', true)
+        .limit(1)
+        .single();
+
+    return data?.company_id || null;
+};
 
 export const accountsService = {
     /**
@@ -12,10 +33,10 @@ export const accountsService = {
      */
     async getAll(): Promise<Account[]> {
         try {
-            const companyId = await companyService.getCompanyId();
+            const companyId = await getCompanyId();
             if (!companyId) return [];
 
-            const { data, error } = await db
+            const { data, error } = await supabase
                 .from('accounts')
                 .select('*')
                 .eq('company_id', companyId)
@@ -39,7 +60,7 @@ export const accountsService = {
      */
     async getById(id: string): Promise<Account | null> {
         try {
-            const { data, error } = await db
+            const { data, error } = await supabase
                 .from('accounts')
                 .select('*')
                 .eq('id', id)
@@ -57,10 +78,10 @@ export const accountsService = {
      */
     async getByCode(code: string): Promise<Account | null> {
         try {
-            const companyId = await companyService.getCompanyId();
+            const companyId = await getCompanyId();
             if (!companyId) return null;
 
-            const { data, error } = await db
+            const { data, error } = await supabase
                 .from('accounts')
                 .select('*')
                 .eq('company_id', companyId)
@@ -79,10 +100,10 @@ export const accountsService = {
      */
     async create(account: AccountInsert): Promise<Account | null> {
         try {
-            const companyId = await companyService.getCompanyId();
+            const companyId = await getCompanyId();
             if (!companyId) return null;
 
-            const { data, error } = await db
+            const { data, error } = await supabase
                 .from('accounts')
                 .insert({
                     id: generateUUID(),
@@ -110,7 +131,7 @@ export const accountsService = {
      */
     async update(id: string, updates: AccountUpdate): Promise<Account | null> {
         try {
-            const { data, error } = await db
+            const { data, error } = await supabase
                 .from('accounts')
                 .update(updates as never)
                 .eq('id', id)
@@ -133,7 +154,7 @@ export const accountsService = {
      */
     async delete(id: string): Promise<boolean> {
         try {
-            const { error } = await db
+            const { error } = await supabase
                 .from('accounts')
                 .update({ is_active: false } as never)
                 .eq('id', id);
@@ -149,10 +170,10 @@ export const accountsService = {
      */
     async getBalances(): Promise<AccountBalance[]> {
         try {
-            const companyId = await companyService.getCompanyId();
+            const companyId = await getCompanyId();
             if (!companyId) return [];
 
-            const { data, error } = await db
+            const { data, error } = await supabase
                 .from('vw_account_balances')
                 .select('*')
                 .eq('company_id', companyId);
@@ -173,10 +194,10 @@ export const accountsService = {
      */
     async getTrialBalance(): Promise<TrialBalanceRow[]> {
         try {
-            const companyId = await companyService.getCompanyId();
+            const companyId = await getCompanyId();
             if (!companyId) return [];
 
-            const { data, error } = await db
+            const { data, error } = await supabase
                 .from('vw_trial_balance')
                 .select('*')
                 .eq('company_id', companyId);
@@ -197,10 +218,10 @@ export const accountsService = {
      */
     async getByType(type: string): Promise<Account[]> {
         try {
-            const companyId = await companyService.getCompanyId();
+            const companyId = await getCompanyId();
             if (!companyId) return [];
 
-            const { data, error } = await db
+            const { data, error } = await supabase
                 .from('accounts')
                 .select('*')
                 .eq('company_id', companyId)
@@ -221,7 +242,7 @@ export const accountsService = {
      */
     async getChildren(parentId: string): Promise<Account[]> {
         try {
-            const { data, error } = await db
+            const { data, error } = await supabase
                 .from('accounts')
                 .select('*')
                 .eq('parent_id', parentId)

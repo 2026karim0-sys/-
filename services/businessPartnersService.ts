@@ -6,7 +6,8 @@
 import { supabase, generateUUID, getCurrentTimestamp } from '../lib/supabaseClient';
 import { companyService } from './companyService';
 
-export type PartnerType = 'customer' | 'supplier' | 'both';
+// DB CHECK constraint: type = ANY (ARRAY['supplier', 'customer'])
+export type PartnerType = 'customer' | 'supplier';
 
 export interface BusinessPartner {
     id: string;
@@ -20,7 +21,7 @@ export interface BusinessPartner {
     address?: string;
     city?: string;
     country?: string;
-    partner_type: PartnerType;
+    type: PartnerType; // DB field name is 'type', not 'partner_type'
     category?: string;
     currency?: string;
     credit_limit?: number;
@@ -53,14 +54,9 @@ export const businessPartnersService = {
                 .eq('is_active', true)
                 .order('name');
 
+            // DB uses 'type' field, not 'partner_type'
             if (type) {
-                if (type === 'customer') {
-                    query = query.in('partner_type', ['customer', 'both']);
-                } else if (type === 'supplier') {
-                    query = query.in('partner_type', ['supplier', 'both']);
-                } else {
-                    query = query.eq('partner_type', type);
-                }
+                query = query.eq('type', type);
             }
 
             const { data, error } = await query;

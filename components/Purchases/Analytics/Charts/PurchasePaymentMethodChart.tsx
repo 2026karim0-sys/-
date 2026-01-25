@@ -17,7 +17,7 @@ const PurchasePaymentMethodChart: React.FC<PurchasePaymentMethodChartProps> = ({
         <div className={`p-4 rounded-2xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'}`}>
             <h3 className={`text-sm font-bold mb-4 ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>طرق الدفع للموردين</h3>
             <div className="h-[300px] w-full" dir="ltr">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                     <PieChart>
                         <Pie
                             data={data}

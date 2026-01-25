@@ -1,12 +1,15 @@
 /**
  * Company Users - إدارة مستخدمي الشركات
+ * Supabase Only
  */
 
-import { supabase, generateUUID } from '../../lib/supabaseClient';
-import { authService } from '../authService';
+import { supabase } from '../../lib/supabase';
 import { profileService } from '../profileService';
 import { UserProfile, UserRole, AddUserData } from './types';
 import * as cache from './cache';
+
+// Helper function
+const generateUUID = (): string => crypto.randomUUID();
 
 /**
  * إضافة مستخدم للشركة
@@ -16,7 +19,7 @@ export async function addUserToCompany(
     userData: AddUserData
 ): Promise<boolean> {
     try {
-        const user = await authService.getCurrentUser();
+        const { data: { user } } = await supabase.auth.getUser();
         if (!user) return false;
 
         // التحقق من الصلاحية
@@ -55,7 +58,7 @@ export async function removeUserFromCompany(
     userId: string
 ): Promise<boolean> {
     try {
-        const currentUser = await authService.getCurrentUser();
+        const { data: { user: currentUser } } = await supabase.auth.getUser();
         if (!currentUser) return false;
 
         // التحقق من الصلاحية
@@ -103,7 +106,7 @@ export async function changeUserRole(
     newRole: UserRole
 ): Promise<boolean> {
     try {
-        const currentUser = await authService.getCurrentUser();
+        const { data: { user: currentUser } } = await supabase.auth.getUser();
         if (!currentUser) return false;
 
         // التحقق من الصلاحية
@@ -126,7 +129,7 @@ export async function changeUserRole(
  */
 export async function hasAccessToCompany(companyId: string): Promise<boolean> {
     try {
-        const user = await authService.getCurrentUser();
+        const { data: { user } } = await supabase.auth.getUser();
         if (!user) return false;
 
         return await profileService.isMember(user.id, companyId);

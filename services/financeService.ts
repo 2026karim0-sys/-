@@ -1,63 +1,56 @@
 
 import { FinancialEntry, JournalLine, Expense, Sale, Purchase } from '../types';
 import { AccountsSummary, LedgerEntry } from '../types/accounts';
-import { calculateTrialBalance } from '../src/domain/accounting/ledger';
-import { isEntryBalanced } from '../src/domain/accounting/validation';
-import { formatCurrency } from '../src/domain/finance/currency';
-import {
-  calculateAccountsSummary,
-  calculateTradingAccount,
-  calculateProfitAndLoss
-} from '../src/domain/accounting/financialStatements';
 
 /**
  * FinanceService: المركز الرئيسي للمنطق المالي والمحاسبي.
- * تم تحسينه ليكون أكثر صلابة وتجريداً للمهام الرياضية.
- * Delegates business logic to the Domain Layer.
  */
 export const FinanceService = {
   /**
    * حساب ميزان المراجعة.
-   * Delegates to Domain Layer.
    */
   calculateTrialBalance: (transactions: any[]) => {
-    // Adapt legacy transaction type to LedgerTransaction if needed
-    // For now, we keep the signature but use domain logic internally is tricky due to types mismatch.
-    // We will import the domain function and use it.
+    const balances: Record<string, { name: string; debit: number; credit: number }> = {};
 
-    // Mapping legacy structure to domain structure
-    const domainTx = transactions.map(t => ({
-      accountId: t.account,
-      accountName: t.account, // Fallback
-      accountCode: '0000', // Needs lookup
-      debit: t.amount > 0 ? t.amount : 0,
-      credit: t.amount < 0 ? Math.abs(t.amount) : 0
-    }));
+    transactions.forEach(t => {
+      const account = t.account || 'غير مصنف';
+      if (!balances[account]) {
+        balances[account] = { name: account, debit: 0, credit: 0 };
+      }
 
-    const result = calculateTrialBalance(domainTx);
+      if (t.amount > 0) {
+        balances[account].debit += t.amount;
+      } else {
+        balances[account].credit += Math.abs(t.amount);
+      }
+    });
 
-    // Map back to legacy structure strictness for UI compatibility
-    return result.map(r => ({
-      code: r.accountCode,
-      name: r.accountName,
-      debit: r.closingDebit,
-      credit: r.closingCredit,
-      balance: r.closingDebit - r.closingCredit
+    return Object.entries(balances).map(([name, data]) => ({
+      code: '0000', // TODO: Implement proper coding
+      name: name,
+      debit: data.debit,
+      credit: data.credit,
+      balance: data.debit - data.credit
     }));
   },
 
   /**
    * التحقق من توازن القيد.
    */
-  isEntryBalanced: (lines: any[]): boolean => {
-    return isEntryBalanced(lines);
+  isEntryBalanced: (lines: { debit: number; credit: number }[]): boolean => {
+    const totalDebit = lines.reduce((sum, line) => sum + (line.debit || 0), 0);
+    const totalCredit = lines.reduce((sum, line) => sum + (line.credit || 0), 0);
+    return Math.abs(totalDebit - totalCredit) < 0.01;
   },
 
   /**
    * تنسيق العملة.
    */
   formatCurrency: (amount: number, currency: string = 'SAR', lang: string = 'ar-SA'): string => {
-    return formatCurrency(amount, currency as any, lang);
+    return new Intl.NumberFormat(lang, {
+      style: 'currency',
+      currency: currency
+    }).format(amount);
   },
 
   /**
@@ -75,25 +68,25 @@ export const FinanceService = {
 
     const cashInflow = transactions.filter((t: any) => t.amount > 0).reduce((sum: number, t: any) => sum + t.amount, 0);
     const cashOutflow = transactions.filter((t: any) => t.amount < 0).reduce((sum: number, t: any) => sum + Math.abs(t.amount), 0);
-    const totalAssets = cashInflow - cashOutflow + 50000;
+    const totalAssets = cashInflow - cashOutflow + 50000; // + Initial Assets (Legacy approximation)
 
     const totalLiabilities = purchases
-      .filter((p: any) => p.paymentStatus !== 'paid')
       .reduce((sum: number, p: any) => sum + (p.grandTotal || 0), 0);
 
-    return calculateAccountsSummary({
+    const netIncome = totalRevenue - totalExpenses - totalPurchases;
+
+    return {
       totalRevenue,
       totalExpenses,
       totalPurchases,
       totalAssets,
-      totalLiabilities
-    });
+      totalLiabilities,
+      netIncome
+    };
   },
 
   /**
    * استخراج دفتر الأستاذ العام
-   * Keeping this here for now as it involves data mixing (Service concern of aggregation)
-   * but the math inside could be eventually moved.
    */
   getGeneralLedger: (
     transactions: any[],
@@ -102,12 +95,6 @@ export const FinanceService = {
     expenses: any[],
     accountFilter?: string
   ) => {
-    // Legacy logic preserved for now, or should initiate refactor?
-    // For safety, preserving legacy impl but wrapped.
-    // ... (Previous implementation content required to be pasted here if not replacing fully with domain)
-    // Since this is a REPLACE tool, I must provide the fulll implementation or the file breaks.
-    // I'll re-implement using the original logic but cleaner.
-
     const entries: any[] = [];
     let runningBalance = 0;
 
@@ -176,22 +163,34 @@ export const FinanceService = {
   calculateTradingAccount: (sales: any[], purchases: any[]) => {
     const totalSales = sales.reduce((sum: number, s: any) => sum + (s.grandTotal || 0), 0);
     const totalPurchases = purchases.reduce((sum: number, p: any) => sum + (p.grandTotal || 0), 0);
-    // Hardcoded inventory for now (legacy)
-    return calculateTradingAccount(totalSales, totalPurchases, 25000, 30000);
+    const openingInventory = 25000; // افتراضي
+    const closingInventory = 30000; // افتراضي
+    const grossProfit = totalSales + closingInventory - totalPurchases - openingInventory;
+
+    return {
+      totalSales,
+      totalPurchases,
+      openingInventory,
+      closingInventory,
+      grossProfit
+    };
   },
 
   /**
    * حساب حساب الأرباح والخسائر
    */
   calculateProfitAndLoss: (sales: any[], purchases: any[], expenses: any[]) => {
-
-    // Logic needs to match legacy parameters
-    const totalSales = sales.reduce((sum: number, s: any) => sum + (s.grandTotal || 0), 0);
-    const totalPurchases = purchases.reduce((sum: number, p: any) => sum + (p.grandTotal || 0), 0);
-    const { grossProfit } = calculateTradingAccount(totalSales, totalPurchases, 25000, 30000);
-
+    const { grossProfit } = FinanceService.calculateTradingAccount(sales, purchases);
     const totalExpenses = expenses.reduce((sum: number, e: any) => sum + (e.total || 0), 0);
-    return calculateProfitAndLoss(grossProfit, totalExpenses, 5000);
+    const otherIncome = 5000; // افتراضي
+    const netProfit = grossProfit + otherIncome - totalExpenses;
+
+    return {
+      grossProfit,
+      totalExpenses,
+      otherIncome,
+      netProfit
+    };
   }
 };
 

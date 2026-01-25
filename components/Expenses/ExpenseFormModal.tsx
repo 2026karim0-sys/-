@@ -41,7 +41,7 @@ const ExpenseFormModal: React.FC<ExpenseFormModalProps> = ({ isOpen, onClose, on
       tax: calculations.tax,
       total: calculations.total,
       paymentMethod: formData.paymentMethod,
-      status: 'paid',
+
       currency: currency
     };
 

@@ -10,9 +10,9 @@ import type { Partner, Insert, Update } from '../types/supabase-helpers';
 // Helper to map Partner to Supplier
 const mapToSupplier = (data: Partner): Supplier => ({
     id: data.id,
-    name: data.name,
-    companyName: data.name,
-    contactName: data.name,
+    name: data.name || data.name_ar,
+    companyName: data.name || data.name_ar,
+    contactName: data.name || data.name_ar,
     phone: data.phone || '',
     email: data.email || '',
     address: data.address || '',
@@ -80,7 +80,7 @@ export const suppliersService = {
         try {
             const payload: Insert<'partners'> = {
                 company_id: companyId,
-                name: supplier.companyName || supplier.contactName || 'New Supplier',
+                name_ar: supplier.companyName || supplier.contactName || 'New Supplier',
                 phone: supplier.phone,
                 email: supplier.email,
                 address: supplier.address,
@@ -116,7 +116,9 @@ export const suppliersService = {
         try {
             const updateData: Update<'partners'> = { updated_at: new Date().toISOString() };
 
-            if (updates.companyName !== undefined) updateData.name = updates.companyName;
+            if (updates.companyName !== undefined) {
+                updateData.name_ar = updates.companyName;
+            }
             if (updates.phone !== undefined) updateData.phone = updates.phone;
             if (updates.email !== undefined) updateData.email = updates.email;
             if (updates.address !== undefined) updateData.address = updates.address;

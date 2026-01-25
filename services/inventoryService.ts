@@ -1,256 +1,142 @@
 /**
  * Inventory Service - خدمة المخزون
- * إدارة حركات المخزون والجرد
+ * المتوافقة مع Schema V6 (Clean Rebuild)
  */
 
 import { supabase, generateUUID, getCurrentTimestamp } from '../lib/supabaseClient';
 import { companyService } from './companyService';
+import type {
+    Product,
+    ProductStock,
+    StockMovement,
+    Warehouse,
+    InsertType
+} from '../types/supabase-helpers';
 
-export type TransactionType =
-    | 'purchase' | 'sale' | 'transfer_in' | 'transfer_out'
-    | 'adjustment' | 'stocktake' | 'return_in' | 'return_out'
-    | 'damage' | 'initial';
-
-export interface InventoryTransaction {
-    id: string;
-    company_id: string;
-    product_id: string;
-    variant_id?: string;
-    warehouse_id?: string;
-    transaction_type: TransactionType;
-    quantity: number;
-    unit_cost?: number;
-    total_cost?: number;
-    reference_type?: string;
-    reference_id?: string;
-    reference_number?: string;
-    balance_before?: number;
-    balance_after?: number;
-    batch_number?: string;
-    expiry_date?: string;
-    notes?: string;
-    created_by?: string;
-    created_at: string;
-}
-
-export interface InventoryLevel {
-    product_id: string;
-    company_id: string;
-    product_name: string;
-    sku?: string;
-    total_quantity: number;
-    min_quantity: number;
-    unit_cost: number;
-    stock_value: number;
-    stock_status: 'in_stock' | 'low_stock' | 'out_of_stock';
-}
-
-export interface Stocktake {
-    id: string;
-    company_id: string;
-    warehouse_id?: string;
-    stocktake_number: string;
-    stocktake_date: string;
-    status: 'draft' | 'in_progress' | 'completed' | 'cancelled';
-    notes?: string;
-    created_at: string;
-}
+export type TransactionType = 'in' | 'out' | 'transfer' | 'adjustment' | 'initial';
 
 export const inventoryService = {
     /**
-     * جلب مستويات المخزون
+     * جلب مستويات المخزون (Product + Stock)
      */
-    async getLevels(): Promise<InventoryLevel[]> {
-        try {
-            const companyId = await companyService.getCompanyId();
-            if (!companyId) return [];
+    async getInventoryLevels(companyId: string, warehouseId?: string): Promise<any[]> {
+        let query = (supabase as any)
+            .from('products')
+            .select(`
+                *,
+                product_stock (
+                    quantity,
+                    warehouses ( name )
+                )
+            `)
+            .eq('company_id', companyId);
 
-            const { data, error } = await (supabase as any)
-                .from('vw_inventory_levels')
-                .select('*')
-                .eq('company_id', companyId);
-
-            if (error) {
-                console.error('Error fetching inventory levels:', error);
-                return [];
-            }
-
-            return data || [];
-        } catch {
+        const { data, error } = await query;
+        if (error) {
+            console.error('Error fetching inventory:', error);
             return [];
         }
-    },
 
-    /**
-     * جلب المنتجات منخفضة المخزون
-     */
-    async getLowStock(): Promise<InventoryLevel[]> {
-        try {
-            const companyId = await companyService.getCompanyId();
-            if (!companyId) return [];
-
-            const { data, error } = await (supabase as any)
-                .from('vw_inventory_levels')
-                .select('*')
-                .eq('company_id', companyId)
-                .in('stock_status', ['low_stock', 'out_of_stock']);
-
-            if (error) return [];
-            return data || [];
-        } catch {
-            return [];
-        }
+        // Transform to flat structure if needed
+        return data.map((p: any) => ({
+            ...p,
+            total_quantity: p.product_stock?.reduce((sum: number, s: any) => sum + (s.quantity || 0), 0) || 0
+        }));
     },
 
     /**
      * تسجيل حركة مخزون
      */
-    async recordTransaction(transaction: {
+    async recordTransaction(data: {
         product_id: string;
+        warehouse_id: string;
         transaction_type: TransactionType;
         quantity: number;
-        warehouse_id?: string;
-        unit_cost?: number;
+        cost_price?: number;
+        notes?: string;
         reference_type?: string;
         reference_id?: string;
-        reference_number?: string;
-        batch_number?: string;
-        expiry_date?: string;
-        notes?: string;
-    }): Promise<InventoryTransaction | null> {
-        try {
-            const companyId = await companyService.getCompanyId();
-            if (!companyId) return null;
+    }): Promise<boolean> {
+        const companyId = await companyService.getCompanyId();
+        if (!companyId) return false;
 
-            const { data, error } = await (supabase as any)
-                .from('inventory_transactions')
-                .insert({
-                    id: generateUUID(),
-                    company_id: companyId,
-                    product_id: transaction.product_id,
-                    transaction_type: transaction.transaction_type,
-                    quantity: transaction.quantity,
-                    warehouse_id: transaction.warehouse_id,
-                    unit_cost: transaction.unit_cost,
-                    total_cost: transaction.unit_cost ? transaction.unit_cost * Math.abs(transaction.quantity) : null,
-                    reference_type: transaction.reference_type,
-                    reference_id: transaction.reference_id,
-                    reference_number: transaction.reference_number,
-                    batch_number: transaction.batch_number,
-                    expiry_date: transaction.expiry_date,
-                    notes: transaction.notes,
-                    created_at: getCurrentTimestamp()
-                })
-                .select()
-                .single();
+        // 1. Record Movement
+        const movementPayload: InsertType<'stock_movements'> = {
+            id: generateUUID(),
+            company_id: companyId,
+            product_id: data.product_id,
+            warehouse_id: data.warehouse_id,
+            movement_type: data.transaction_type,
+            quantity: data.quantity,
+            cost_price: data.cost_price,
+            notes: data.notes,
+            reference_type: data.reference_type,
+            reference_id: data.reference_id,
+            created_at: getCurrentTimestamp()
+        };
 
-            if (error) {
-                console.error('Error recording transaction:', error);
-                return null;
-            }
+        const { error: moveError } = await (supabase as any)
+            .from('stock_movements')
+            .insert(movementPayload);
 
-            return data;
-        } catch (error) {
-            console.error('Error in recordTransaction:', error);
-            return null;
+        if (moveError) {
+            console.error('Error creating stock movement:', moveError);
+            return false;
         }
-    },
 
-    /**
-     * جلب حركات منتج معين
-     */
-    async getProductTransactions(productId: string, limit = 50): Promise<InventoryTransaction[]> {
-        try {
-            const { data, error } = await (supabase as any)
-                .from('inventory_transactions')
-                .select('*')
-                .eq('product_id', productId)
-                .order('created_at', { ascending: false })
-                .limit(limit);
+        // 2. Update Stock Level (Upsert)
+        // Note: Ideally this should be a DB Trigger or RPC to ensure atomicity
+        // For now, we fetch current, calculate new, and upsert
 
-            if (error) return [];
-            return data || [];
-        } catch {
-            return [];
+        const { data: currentStock } = await (supabase as any)
+            .from('product_stock')
+            .select('quantity')
+            .eq('product_id', data.product_id)
+            .eq('warehouse_id', data.warehouse_id)
+            .single();
+
+        const newQuantity = (currentStock?.quantity || 0) + data.quantity;
+
+        const { error: stockError } = await (supabase as any)
+            .from('product_stock')
+            .upsert({
+                product_id: data.product_id,
+                warehouse_id: data.warehouse_id,
+                quantity: newQuantity,
+                updated_at: getCurrentTimestamp()
+            }, { onConflict: 'product_id,warehouse_id' });
+
+        if (stockError) {
+            console.error('Error updating stock level:', stockError);
+            return false;
         }
+
+        return true;
     },
 
     /**
      * تسوية المخزون
      */
-    async adjustStock(productId: string, newQuantity: number, reason: string): Promise<boolean> {
-        try {
-            const companyId = await companyService.getCompanyId();
-            if (!companyId) return false;
+    async adjustStock(productId: string, warehouseId: string, actualQuantity: number, reason: string): Promise<boolean> {
+        const { data: currentStock } = await (supabase as any)
+            .from('product_stock')
+            .select('quantity')
+            .eq('product_id', productId)
+            .eq('warehouse_id', warehouseId)
+            .single();
 
-            // جلب الكمية الحالية
-            const { data: product } = await (supabase as any)
-                .from('products')
-                .select('quantity')
-                .eq('id', productId)
-                .single();
+        const currentQty = currentStock?.quantity || 0;
+        const difference = actualQuantity - currentQty;
 
-            if (!product) return false;
+        if (difference === 0) return true;
 
-            const difference = newQuantity - product.quantity;
-            if (difference === 0) return true;
-
-            // تسجيل حركة التسوية
-            await this.recordTransaction({
-                product_id: productId,
-                transaction_type: 'adjustment',
-                quantity: difference,
-                notes: reason
-            });
-
-            return true;
-        } catch {
-            return false;
-        }
-    },
-
-    /**
-     * إنشاء جلسة جرد
-     */
-    async createStocktake(warehouseId?: string): Promise<Stocktake | null> {
-        try {
-            const companyId = await companyService.getCompanyId();
-            if (!companyId) return null;
-
-            const { data, error } = await (supabase as any)
-                .from('stocktakes')
-                .insert({
-                    id: generateUUID(),
-                    company_id: companyId,
-                    warehouse_id: warehouseId,
-                    stocktake_date: getCurrentTimestamp().split('T')[0],
-                    status: 'draft',
-                    created_at: getCurrentTimestamp()
-                })
-                .select()
-                .single();
-
-            if (error) {
-                console.error('Error creating stocktake:', error);
-                return null;
-            }
-
-            return data;
-        } catch {
-            return null;
-        }
-    },
-
-    /**
-     * حساب قيمة المخزون
-     */
-    async getTotalValue(): Promise<number> {
-        try {
-            const levels = await this.getLevels();
-            return levels.reduce((sum, l) => sum + (l.stock_value || 0), 0);
-        } catch {
-            return 0;
-        }
+        return this.recordTransaction({
+            product_id: productId,
+            warehouse_id: warehouseId,
+            transaction_type: 'adjustment',
+            quantity: difference,
+            notes: reason
+        });
     }
 };
 

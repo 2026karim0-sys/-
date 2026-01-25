@@ -47,12 +47,12 @@ const ItemsTable: React.FC<ItemsTableProps> = ({
                     </thead>
                     <tbody>
                         {items.length > 0 ? items.map((item, rowIndex) => (
-                            <tr key={item.id} className="border-b border-slate-100 dark:border-slate-800 hover:bg-cyan-50/30 dark:hover:bg-cyan-900/10 transition-colors group">
+                            <tr key={item.id || rowIndex} className="border-b border-slate-100 dark:border-slate-800 hover:bg-cyan-50/30 dark:hover:bg-cyan-900/10 transition-colors group">
                                 <td className="p-4">
                                     <div>
-                                        <span className="font-black text-slate-800 dark:text-slate-200 block group-hover:text-cyan-700 dark:group-hover:text-cyan-400 transition-colors">{item.name}</span>
+                                        <span className="font-black text-slate-800 dark:text-slate-200 block group-hover:text-cyan-700 dark:group-hover:text-cyan-400 transition-colors">{item.productName}</span>
                                         <span className="text-[9px] font-bold text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded mt-1 inline-block">
-                                            {item.sku}
+                                            {item.productSku}
                                         </span>
                                     </div>
                                 </td>
@@ -64,7 +64,7 @@ const ItemsTable: React.FC<ItemsTableProps> = ({
                                         value={item.quantity || ''}
                                         placeholder=""
                                         onKeyDown={(e) => handleKeyDown(e, rowIndex, 0)}
-                                        onChange={(e) => onQuantityChange(item.id, Math.max(1, parseInt(e.target.value) || 0))}
+                                        onChange={(e) => onQuantityChange(item.id || '', Math.max(1, parseInt(e.target.value) || 0))}
                                     />
                                 </td>
                                 <td className="p-2">
@@ -75,7 +75,7 @@ const ItemsTable: React.FC<ItemsTableProps> = ({
                                         value={convertPrice(item.unitPrice) || ''}
                                         placeholder=""
                                         onKeyDown={(e) => handleKeyDown(e, rowIndex, 1)}
-                                        onChange={(e) => onPriceChange(item.id, parseFloat(e.target.value) || 0)}
+                                        onChange={(e) => onPriceChange(item.id || '', parseFloat(e.target.value) || 0)}
                                     />
                                 </td>
                                 <td className="p-4 text-center">
@@ -88,7 +88,7 @@ const ItemsTable: React.FC<ItemsTableProps> = ({
                                 </td>
                                 <td className="p-2 text-center">
                                     <button
-                                        onClick={() => onRemoveItem(item.id)}
+                                        onClick={() => onRemoveItem(item.id || '')}
                                         className="w-10 h-10 flex items-center justify-center text-rose-400 hover:text-white hover:bg-gradient-to-br hover:from-rose-500 hover:to-pink-600 rounded-xl transition-all shadow-sm hover:shadow-lg"
                                     >
                                         <Trash2 size={16} />

@@ -47,9 +47,9 @@ const PurchaseItemsTable: React.FC<PurchaseItemsTableProps> = ({
                             <tr key={item.id} className={`border-b border-slate-100 dark:border-slate-800 hover:bg-emerald-50/50 dark:hover:bg-emerald-900/10 transition-colors ${index % 2 === 0 ? 'bg-slate-50/50 dark:bg-slate-800/30' : ''}`}>
                                 <td className="p-4">
                                     <div>
-                                        <span className="font-black text-slate-800 dark:text-slate-200 block">{item.name}</span>
+                                        <span className="font-black text-slate-800 dark:text-slate-200 block">{item.productName}</span>
                                         <span className="text-[9px] font-bold text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded mt-1 inline-block">
-                                            ID: {item.itemId.slice(-6)}
+                                            ID: {(item.productId || '').slice(-6)}
                                         </span>
                                     </div>
                                 </td>

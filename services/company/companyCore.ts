@@ -1,24 +1,23 @@
 /**
  * Company Core - العمليات الأساسية للشركات
+ * Supabase Only
  */
 
-import { supabase, generateUUID, getCurrentTimestamp, currentStorageMode } from '../../lib/supabaseClient';
-import { authService } from '../authService';
+import { supabase } from '../../lib/supabase';
 import { profileService } from '../profileService';
 import { CompanyData, CreateCompanyData, DEFAULT_COMPANY_SETTINGS } from './types';
+
+// Helper functions
+const generateUUID = (): string => crypto.randomUUID();
+const getCurrentTimestamp = (): string => new Date().toISOString();
 import { mapSupabaseCompany } from './mappers';
 import {
-    getLocalCompanies,
-    saveLocalCompanies,
     getCurrentCompanyId as getStoredCompanyId,
-    setCurrentCompanyId,
-    addLocalCompany
+    setCurrentCompanyId
 } from './localStorage';
 import {
     getCachedCompany,
     setCachedCompany,
-    getCachedProfile,
-    setCachedProfile,
     clearCache
 } from './cache';
 
@@ -27,67 +26,47 @@ import {
  */
 export async function getUserCompanies(): Promise<CompanyData[]> {
     try {
-        const user = await authService.getCurrentUser();
+        const { data: { user } } = await supabase.auth.getUser();
         if (!user) {
             console.warn('⚠️ getUserCompanies: No authenticated user');
             return [];
         }
 
-        if (currentStorageMode === 'cloud') {
-            console.log('🔍 Fetching companies for user:', user.id);
+        console.log('🔍 Fetching companies for user:', user.id);
 
-            const { data: ucrData, error: ucrError } = await (supabase as any)
-                .from('user_company_roles')
-                .select('company_id')
-                .eq('user_id', user.id)
-                .eq('is_active', true) as { data: any[]; error: any };
+        // First try user_companies table
+        const { data: userCompanies, error: ucError } = await supabase
+            .from('user_companies')
+            .select('company_id')
+            .eq('user_id', user.id);
 
-            if (ucrError) {
-                console.error('❌ Error fetching user_company_roles:', ucrError);
-            }
+        if (ucError) {
+            console.error('❌ Error fetching user_companies:', ucError);
+        }
 
-            const { data, error } = await (supabase as any)
+        if (userCompanies && userCompanies.length > 0) {
+            const companyIds = userCompanies.map(uc => uc.company_id);
+            const { data, error } = await supabase
                 .from('companies')
-                .select('*') as { data: any[]; error: any };
+                .select('*')
+                .in('id', companyIds);
 
             if (error) {
                 console.error('❌ Error fetching companies:', error);
                 return [];
             }
 
-            if (!data || data.length === 0) {
-                console.warn('⚠️ No companies found for user');
-                const { data: profile } = await (supabase as any)
-                    .from('profiles')
-                    .select('company_id')
-                    .eq('id', user.id)
-                    .single() as { data: any };
-
-                if (profile?.company_id) {
-                    const { data: companyData } = await (supabase as any)
-                        .from('companies')
-                        .select('*')
-                        .eq('id', profile.company_id)
-                        .single() as { data: any };
-
-                    if (companyData) {
-                        console.log('✅ Found company via profile:', companyData.name);
-                        return [mapSupabaseCompany(companyData)];
-                    }
-                }
-                return [];
+            if (data && data.length > 0) {
+                console.log('✅ Found', data.length, 'companies');
+                return data.map((c: any) => mapSupabaseCompany(c));
             }
-
-            console.log('✅ Found', data.length, 'companies');
-            return data.map((c: any) => mapSupabaseCompany(c));
-        } else {
-            const memberships = await profileService.getUserMemberships(user.id);
-            const companies = getLocalCompanies();
-
-            return companies.filter(c =>
-                memberships.some(m => m.company_id === c.id) || c.owner_id === user.id
-            );
         }
+
+        // Fallback: try to get company from profile - REMOVED (Legacy)
+        // Profiles table no longer has company_id. Use user_companies instead.
+
+        console.warn('⚠️ No companies found for user');
+        return [];
     } catch (error) {
         console.error('❌ Error getting user companies:', error);
         return [];
@@ -104,7 +83,7 @@ export async function getCurrentCompany(
     if (cached) return cached;
 
     try {
-        const user = await authService.getCurrentUser();
+        const { data: { user } } = await supabase.auth.getUser();
         if (!user) return null;
 
         const savedCompanyId = getStoredCompanyId();
@@ -141,33 +120,29 @@ export async function getCompanyId(
     getCurrentCompanyFn: () => Promise<CompanyData | null>
 ): Promise<string | null> {
     try {
-        const user = await authService.getCurrentUser();
-        if (user?.companyId && user.companyId !== 'default-company-id') {
-            console.log('✅ Got company ID from user:', user.companyId);
-            return user.companyId;
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+            console.error('❌ getCompanyId: No user logged in');
+            return null;
         }
 
-        if (user) {
-            try {
-                const timeoutPromise = new Promise<null>((resolve) =>
-                    setTimeout(() => resolve(null), 5000)
-                );
+        // Try to get company from profile - REMOVED (Legacy)
 
-                const profilePromise = (supabase as any)
-                    .from('profiles')
-                    .select('company_id')
-                    .eq('id', user.id)
-                    .single();
+        // Try user_companies table
+        try {
+            const { data: userCompany } = await supabase
+                .from('user_companies')
+                .select('company_id')
+                .eq('user_id', user.id)
+                .limit(1)
+                .single();
 
-                const result = await Promise.race([profilePromise, timeoutPromise]);
-
-                if (result && 'data' in result && (result.data as any)?.company_id) {
-                    console.log('✅ Got company ID from profile:', (result.data as any).company_id);
-                    return (result.data as any).company_id;
-                }
-            } catch (err) {
-                console.warn('⚠️ Could not get company ID from profile:', err);
+            if (userCompany?.company_id) {
+                console.log('✅ Got company ID from user_companies:', userCompany.company_id);
+                return userCompany.company_id;
             }
+        } catch (err) {
+            console.warn('⚠️ Could not get company ID from user_companies:', err);
         }
 
         const company = await getCurrentCompanyFn();
@@ -189,92 +164,43 @@ export async function getCompanyId(
  */
 export async function createCompany(data: CreateCompanyData): Promise<CompanyData | null> {
     try {
-        const user = await authService.getCurrentUser();
+        const { data: { user } } = await supabase.auth.getUser();
         if (!user) return null;
 
-        const now = getCurrentTimestamp();
-        const newCompanyId = generateUUID();
-
-        const newCompany: CompanyData = {
-            id: newCompanyId,
-            name: data.name,
-            name_en: data.name_en,
-            phone: data.phone,
-            email: data.email,
-            address: data.address,
-            logo: data.logo,
-            tax_number: data.tax_number,
-            commercial_register: data.commercial_register,
-            owner_id: user.id,
-            is_active: true,
-            settings: DEFAULT_COMPANY_SETTINGS,
-            created_at: now,
-            updated_at: now
+        const rpcParams = {
+            company_name: data.name,
+            owner_name: user.user_metadata?.name || data.name,
+            owner_phone: data.phone || ''
         };
+        console.log('📤 createCompany: Calling RPC with:', rpcParams);
 
-        if (currentStorageMode === 'cloud') {
-            const { error } = await (supabase as any).from('companies').insert({
-                id: newCompany.id,
-                name: newCompany.name,
-                name_en: newCompany.name_en,
-                phone: newCompany.phone,
-                email: newCompany.email,
-                address: newCompany.address,
-                tax_number: newCompany.tax_number,
-                created_at: now,
-                updated_at: now
-            });
+        const { data: rpcResult, error: rpcError } = await supabase.rpc('register_new_company', rpcParams);
 
-            if (error) {
-                console.error('Error creating company in cloud:', error);
-                return null;
-            }
-
-            // إضافة user_company_roles
-            const { data: adminRole } = await (supabase as any)
-                .from('roles')
-                .select('id')
-                .eq('name', 'admin')
-                .eq('is_system', true)
-                .single() as { data: any };
-
-            const adminRoleId = adminRole?.id || '00000000-0000-0000-0000-000000000002';
-
-            await (supabase as any).from('user_company_roles').insert({
-                id: generateUUID(),
-                user_id: user.id,
-                company_id: newCompany.id,
-                role_id: adminRoleId,
-                is_default: true,
-                is_owner: true,
-                is_active: true
-            });
-
-            // تحديث profile
-            await (supabase as any)
-                .from('profiles')
-                .update({ company_id: newCompany.id })
-                .eq('id', user.id);
-
-            console.log('✅ Created company with user_company_roles entry');
-        } else {
-            addLocalCompany(newCompany);
+        if (rpcError) {
+            console.error('❌ Error creating company (RPC):', rpcError);
+            return null;
         }
 
-        // إنشاء بروفايل للمالك
-        await profileService.createProfile({
-            user_id: user.id,
-            company_id: newCompany.id,
-            name: user.name || user.email || 'مستخدم',
-            email: user.email,
-            role: 'admin'
-        });
+        console.log('✅ Created company via RPC:', rpcResult);
 
-        setCurrentCompanyId(newCompany.id);
-        setCachedCompany(newCompany);
+        // Fetch the newly created company
+        const newCompanyId = (rpcResult as any)?.company_id;
 
-        console.log('✅ تم إنشاء الشركة:', newCompany.name);
-        return newCompany;
+        if (newCompanyId) {
+            const { data: companyData } = await supabase
+                .from('companies')
+                .select('*')
+                .eq('id', newCompanyId)
+                .single();
+
+            if (companyData) {
+                const mappedCompany = mapSupabaseCompany(companyData);
+                setCachedCompany(mappedCompany);
+                setCurrentCompanyId(newCompanyId);
+                return mappedCompany;
+            }
+        }
+        return null;
     } catch (error) {
         console.error('Error creating company:', error);
         return null;
@@ -288,43 +214,24 @@ export async function updateCompany(id: string, updates: Partial<CompanyData>): 
     try {
         const now = getCurrentTimestamp();
 
-        if (currentStorageMode === 'cloud') {
-            const { data, error } = await (supabase as any)
-                .from('companies')
-                .update({ ...updates, updated_at: now })
-                .eq('id', id)
-                .select()
-                .single() as { data: any; error: any };
+        const { data, error } = await supabase
+            .from('companies')
+            .update({ ...updates, updated_at: now })
+            .eq('id', id)
+            .select()
+            .single();
 
-            if (error || !data) return null;
-
-            const updatedCompany = mapSupabaseCompany(data);
-            const cached = getCachedCompany();
-            if (cached?.id === id) {
-                setCachedCompany(updatedCompany);
-            }
-            return updatedCompany;
-        } else {
-            const companies = getLocalCompanies();
-            const index = companies.findIndex(c => c.id === id);
-
-            if (index === -1) return null;
-
-            companies[index] = {
-                ...companies[index],
-                ...updates,
-                updated_at: now
-            };
-
-            saveLocalCompanies(companies);
-
-            const cached = getCachedCompany();
-            if (cached?.id === id) {
-                setCachedCompany(companies[index]);
-            }
-
-            return companies[index];
+        if (error || !data) {
+            console.error('❌ Error updating company:', error);
+            return null;
         }
+
+        const updatedCompany = mapSupabaseCompany(data);
+        const cached = getCachedCompany();
+        if (cached?.id === id) {
+            setCachedCompany(updatedCompany);
+        }
+        return updatedCompany;
     } catch (error) {
         console.error('Error updating company:', error);
         return null;
@@ -336,7 +243,7 @@ export async function updateCompany(id: string, updates: Partial<CompanyData>): 
  */
 export async function switchCompany(companyId: string): Promise<boolean> {
     try {
-        const user = await authService.getCurrentUser();
+        const { data: { user } } = await supabase.auth.getUser();
         if (!user) return false;
 
         const isMember = await profileService.isMember(user.id, companyId);

@@ -14,7 +14,7 @@ export { PermissionsService } from './permissionsService';
 export { DatabaseService } from './databaseService';
 
 // ERP Core Services
-export { authService } from './authService';
+export { authService } from './auth';
 export { companyService } from './companyService';
 export { profileService } from './profileService';
 export { rolesService } from './rolesService';

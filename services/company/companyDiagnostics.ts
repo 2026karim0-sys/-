@@ -1,10 +1,13 @@
 /**
  * Company Diagnostics - تشخيص وإصلاح إعدادات الشركة
+ * Supabase Only
  */
 
-import { supabase, generateUUID } from '../../lib/supabaseClient';
-import { authService } from '../authService';
+import { supabase } from '../../lib/supabase';
 import { UserSetupDiagnosis } from './types';
+
+// Helper function
+const generateUUID = (): string => crypto.randomUUID();
 
 /**
  * تشخيص إعداد المستخدم - للتصحيح
@@ -13,7 +16,7 @@ export async function diagnoseUserSetup(): Promise<UserSetupDiagnosis> {
     const errors: string[] = [];
 
     try {
-        const user = await authService.getCurrentUser();
+        const { data: { user } } = await supabase.auth.getUser();
 
         if (!user) {
             return {
@@ -118,7 +121,7 @@ export async function diagnoseUserSetup(): Promise<UserSetupDiagnosis> {
  */
 export async function ensureUserCompanyRoleExists(): Promise<boolean> {
     try {
-        const user = await authService.getCurrentUser();
+        const { data: { user } } = await supabase.auth.getUser();
         if (!user) {
             console.log('❌ ensureUserCompanyRoleExists: No user logged in');
             return false;

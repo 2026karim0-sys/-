@@ -4,10 +4,13 @@
  */
 
 import { supabase } from '../lib/supabaseClient';
-import type { Voucher, Insert, Update } from '../types/supabase-helpers';
+import type { Voucher } from '../types/supabase-helpers';
 
 // Alias for clarity if needed, though 'type' is strict 'receipt' | 'payment'
 export type VoucherType = 'receipt' | 'payment';
+
+// Type helper for creation (exclude auto tokens)
+type VoucherInsert = Omit<Voucher, 'id' | 'created_at' | 'updated_at'>;
 
 export const vouchersService = {
     /**
@@ -89,7 +92,7 @@ export const vouchersService = {
      */
     async create(
         companyId: string,
-        voucher: Omit<Insert<'vouchers'>, 'company_id' | 'voucher_number'>
+        voucher: Omit<VoucherInsert, 'company_id' | 'voucher_number'>
     ): Promise<Voucher | null> {
         try {
             // Type is required in V6 InsertType, so usage must provide it.
@@ -98,7 +101,7 @@ export const vouchersService = {
 
             const voucherNumber = await this.generateNumber(companyId, voucherType);
 
-            const payload: Insert<'vouchers'> = {
+            const payload: any = {
                 ...voucher,
                 company_id: companyId,
                 voucher_number: voucherNumber
@@ -122,14 +125,14 @@ export const vouchersService = {
     /**
      * تحديث سند
      */
-    async update(id: string, updates: Partial<Insert<'vouchers'>>): Promise<Voucher | null> {
+    async update(id: string, updates: Partial<Voucher>): Promise<Voucher | null> {
         try {
             const { data, error } = await (supabase as any)
                 .from('vouchers')
                 .update({
                     ...updates,
                     updated_at: new Date().toISOString()
-                } as Update<'vouchers'>)
+                })
                 .eq('id', id)
                 .select()
                 .single();

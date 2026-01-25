@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
-import { useFinance } from '../../context/FinanceContext';
-import { useSales } from '../../context/SalesContext';
-import { usePurchases } from '../../context/PurchasesContext';
+import { useFinanceSafe } from '../../context/FinanceContext';
+import { useSalesSafe } from '../../context/SalesContext';
+import { usePurchasesSafe } from '../../context/PurchasesContext';
 import {
     Wallet, TrendingUp, TrendingDown, Scale, DollarSign,
     ArrowUpRight, ArrowDownRight
@@ -18,27 +18,30 @@ interface SummaryCard {
 }
 
 const AccountingSummaryCards: React.FC = () => {
-    const { transactions, expenses } = useFinance();
-    const { sales } = useSales();
-    const { purchases } = usePurchases();
+    const { transactions, expenses } = useFinanceSafe();
+    const { sales } = useSalesSafe();
+    const { purchases } = usePurchasesSafe();
 
     const summary = useMemo(() => {
         // حساب إجمالي الإيرادات من المبيعات
-        const totalRevenue = sales.reduce((sum, sale) => sum + sale.grandTotal, 0);
+        // Using snake_case field names to match DB schema
+        const totalRevenue = sales.reduce((sum: number, sale: any) => sum + (sale.grand_total || sale.grandTotal || 0), 0);
 
         // حساب إجمالي المصروفات
-        const totalExpenses = expenses.reduce((sum, exp) => sum + exp.total, 0);
+        const totalExpenses = expenses.reduce((sum: number, exp: any) => sum + (exp.amount || exp.total || 0), 0);
 
         // حساب تكلفة المشتريات
-        const totalPurchases = purchases.reduce((sum, p) => sum + p.grandTotal, 0);
+        const totalPurchases = purchases.reduce((sum: number, p: any) => sum + (p.grand_total || p.grandTotal || 0), 0);
 
         // حساب الأصول (النقدية + المدينون)
-        const cashInflow = transactions.filter(t => t.amount > 0).reduce((sum, t) => sum + t.amount, 0);
-        const cashOutflow = transactions.filter(t => t.amount < 0).reduce((sum, t) => sum + Math.abs(t.amount), 0);
+        const cashInflow = transactions.filter((t: any) => t.amount > 0).reduce((sum: number, t: any) => sum + t.amount, 0);
+        const cashOutflow = transactions.filter((t: any) => t.amount < 0).reduce((sum: number, t: any) => sum + Math.abs(t.amount), 0);
         const totalAssets = cashInflow - cashOutflow; // الرصيد الفعلي
 
-        // حساب الخصوم (الدائنون)
-        const totalLiabilities = purchases.filter(p => p.paymentStatus !== 'paid').reduce((sum, p) => sum + p.grandTotal, 0);
+        // حساب الخصوم (الدائنون) - using status instead of removed paymentStatus
+        const totalLiabilities = purchases
+            .filter((p: any) => p.status !== 'paid' && p.status !== 'completed' && p.status !== 'received')
+            .reduce((sum: number, p: any) => sum + (p.grand_total || p.grandTotal || 0), 0);
 
         // صافي الربح
         const netIncome = totalRevenue - totalExpenses - totalPurchases;

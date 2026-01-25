@@ -1,0 +1,12 @@
+{
+  "status": "init",
+  "executionArgs": {
+    "projectName": "alzhra",
+    "projectPath": "c:\\Users\\User\\OneDrive\\Desktop\\الزهراء2026\\alzhra",
+    "testIds": [],
+    "additionalInstruction": "Analyze the `productsService.ts` and `categoriesService.ts` (if exists) against the schema in `rebuild_schema.sql`. Check for mismatching column names or missing required fields.",
+    "envs": {
+      "API_KEY": "sk-user-UzXnVx352FBCnvwUSs-8i3YTPZKC_JPkXeqSeqPvxi4Sy4r--I9x41rNPe14ZKgZUlQMGdeLepi3LzMPEZXTlZru3oJWxOwEtnDS3fW8IoME6QT8OgXEBzIvaiJIQo0WCL8"
+    }
+  }
+}

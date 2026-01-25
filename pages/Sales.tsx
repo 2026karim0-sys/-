@@ -1,4 +1,3 @@
-
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { useSales } from '../context/SalesContext';
@@ -11,12 +10,18 @@ import SaleDetailModal from '../components/Sales/SaleDetailModal';
 import SaleReturnGrid from '../components/Sales/Returns/SaleReturnGrid';
 import SaleReturnFormModal from '../components/Sales/Returns/SaleReturnFormModal';
 import SaleReturnDetailModal from '../components/Sales/Returns/SaleReturnDetailModal';
-import { Sale, SaleReturn } from '../types';
+import { Sale, SaleReturn } from '../types/sales';
+import LoadingScreen from '../components/Common/LoadingScreen';
 
 const Sales: React.FC = () => {
   const { showNotification } = useApp();
   // إضافة قيم افتراضية آمنة لمنع الأخطاء
-  const { sales = [], addSale, updateSale, deleteSale, salesReturns = [] } = useSales();
+  const { sales = [], addSale, updateSale, deleteSale, salesReturns = [], loading } = useSales();
+
+  // Loading Guard
+  if (loading) {
+    return <LoadingScreen />;
+  }
 
   const handleEditSale = (sale: Sale) => {
     setSelectedSale(sale);
@@ -25,7 +30,8 @@ const Sales: React.FC = () => {
 
   const handleDeleteSale = (id: string) => {
     deleteSale(id);
-    showNotification('تم حذف الفاتورة بنجاح', 'info');
+    // Notification is handled in context, but adding extra feedback here if context doesn't trigger ui immediately
+    // showNotification('تم حذف الفاتورة بنجاح', 'info'); 
   };
 
   // State
@@ -42,26 +48,26 @@ const Sales: React.FC = () => {
 
   // Stats - Memoized
   const stats = useMemo(() => ({
-    totalSales: sales.reduce((sum, s) => sum + (s.baseGrandTotal || (s.saleCurrency === 'SAR' ? s.grandTotal : 0)), 0),
-    cashSales: sales.filter(s => s.paymentMethod === 'cash').reduce((sum, s) => sum + (s.baseGrandTotal || (s.saleCurrency === 'SAR' ? s.grandTotal : 0)), 0),
-    creditSales: sales.filter(s => s.paymentMethod === 'credit').reduce((sum, s) => sum + (s.baseGrandTotal || (s.saleCurrency === 'SAR' ? s.grandTotal : 0)), 0),
+    totalSales: sales.reduce((sum, s) => sum + (s.currencyCode === 'SAR' ? s.grandTotal : (s.grandTotal * (s.exchangeRate || 1))), 0),
+    cashSales: sales.filter(s => s.paymentMethod === 'cash').reduce((sum, s) => sum + (s.currencyCode === 'SAR' ? s.grandTotal : (s.grandTotal * (s.exchangeRate || 1))), 0),
+    creditSales: sales.filter(s => s.paymentMethod === 'credit').reduce((sum, s) => sum + (s.currencyCode === 'SAR' ? s.grandTotal : (s.grandTotal * (s.exchangeRate || 1))), 0),
     invoiceCount: sales.length
   }), [sales]);
 
   // Filtering
   const filteredSales = useMemo(() => {
-    const q = searchQuery.toLowerCase();
+    const q = (searchQuery || '').toLowerCase();
 
     if (activeTab === 'returns') {
       return salesReturns.filter(r =>
-        r.returnNumber.toLowerCase().includes(q) ||
-        r.customerName.toLowerCase().includes(q)
+        (r.returnNumber || '').toLowerCase().includes(q) ||
+        (r.customerName || '').toLowerCase().includes(q)
       );
     }
 
     let data = sales.filter(s =>
-      s.invoiceNumber.toLowerCase().includes(q) ||
-      s.customerName.toLowerCase().includes(q)
+      (s.invoiceNumber || '').toLowerCase().includes(q) ||
+      (s.customerName || '').toLowerCase().includes(q)
     );
     if (activeTab === 'credit') data = data.filter(s => s.paymentMethod === 'credit');
     return data;
@@ -123,8 +129,8 @@ const Sales: React.FC = () => {
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
         onSave={(sale) => {
-          addSale(sale);
-          showNotification(`تم إصدار الفاتورة ${sale.invoiceNumber} بنجاح`);
+          // Mapping partial sale from form to context addSale
+          addSale(sale as any);
         }}
       />
 

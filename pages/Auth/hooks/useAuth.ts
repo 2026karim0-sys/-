@@ -1,11 +1,13 @@
 /**
  * Hook لإدارة منطق المصادقة
+ * نسخة نظيفة - Supabase فقط
  */
 
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUser } from '../../../context/app/UserContext';
-import { authService } from '../../../services/authService';
+import { authService } from '../../../services/auth';
+import { supabase } from '../../../lib/supabase';
 import { AuthMode, WELCOME_MESSAGES } from '../types';
 
 export function useAuth() {
@@ -79,28 +81,24 @@ export function useAuth() {
                     return;
                 }
 
-                const { user: authUser, error: authError } = await authService.signIn({
-                    email,
-                    password,
-                    rememberMe
-                });
+                const result = await authService.signIn(email, password);
 
-                if (authError) {
-                    setError(authError.message);
+                if (!result.success || result.error) {
+                    setError(result.error || 'فشل تسجيل الدخول');
                     setIsLoading(false);
                     return;
                 }
 
-                if (authUser) {
+                if (result.user) {
                     setUser({
-                        id: authUser.id,
-                        companyId: authUser.companyId || '',
-                        name: authUser.name,
-                        email: authUser.email || email,
-                        role: authUser.role as any,
-                        isActive: authUser.isActive
+                        id: result.user.id,
+                        companyId: result.user.user_metadata?.company_id || '',
+                        name: result.user.user_metadata?.full_name || result.user.email?.split('@')[0] || '',
+                        email: result.user.email || email,
+                        role: result.user.user_metadata?.role || 'user',
+                        isActive: true
                     });
-                    setUserRole(authUser.role);
+                    setUserRole(result.user.user_metadata?.role || 'user');
                     navigate('/dashboard');
                 }
 
@@ -121,21 +119,33 @@ export function useAuth() {
                     return;
                 }
 
-                const { user: newUser, error: signUpError } = await authService.signUp({
-                    email,
-                    password,
-                    name,
-                    companyName
-                });
+                // Step 1: Sign up the user
+                const signUpResult = await authService.signUp(email, password, { full_name: name });
 
-                if (signUpError) {
-                    setError(signUpError.message);
+                if (!signUpResult.success || signUpResult.error) {
+                    setError(signUpResult.error || 'فشل إنشاء الحساب');
                     setIsLoading(false);
                     return;
                 }
 
-                if (newUser) {
-                    setSuccess('تم إنشاء الحساب والشركة بنجاح! يرجى تأكيد بريدك الإلكتروني ثم تسجيل الدخول');
+                // Step 2: If user is confirmed immediately, register company
+                if (signUpResult.session) {
+                    // Call RPC to register company
+                    const { data: rpcResult, error: rpcError } = await supabase.rpc('register_new_company', {
+                        company_name: companyName,
+                        company_owner_name: name,
+                        company_phone: ''
+                    });
+
+                    if (rpcError) {
+                        console.error('Error registering company:', rpcError);
+                        setError('تم إنشاء الحساب لكن فشل إنشاء الشركة: ' + rpcError.message);
+                    } else {
+                        setSuccess('تم إنشاء الحساب والشركة بنجاح! جاري التحويل...');
+                        setTimeout(() => navigate('/dashboard'), 2000);
+                    }
+                } else {
+                    setSuccess('تم إنشاء الحساب بنجاح! يرجى تأكيد بريدك الإلكتروني ثم تسجيل الدخول');
                     setTimeout(() => setMode('login'), 3000);
                 }
 
@@ -146,11 +156,11 @@ export function useAuth() {
                     return;
                 }
 
-                const { success: resetSuccess, error: resetError } = await authService.resetPassword(email);
+                const result = await authService.resetPassword(email);
 
-                if (resetError) {
-                    setError(resetError.message);
-                } else if (resetSuccess) {
+                if (!result.success || result.error) {
+                    setError(result.error || 'فشل إرسال رابط إعادة التعيين');
+                } else {
                     setSuccess('تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني');
                 }
             }

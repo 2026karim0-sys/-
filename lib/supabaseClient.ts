@@ -1,47 +1,24 @@
 /**
- * Supabase Client Compatibility Layer
- * يجمع بين العميل الحقيقي (Real) والمحلي (Local)
- * ويقوم بالتبديل بينهما بناءً على توفر الإعدادات
+ * Supabase Client (Backward Compatibility)
+ * 
+ * هذا الملف موجود للتوافق مع الكود القديم.
+ * الملف الرئيسي هو: lib/supabase.ts
  */
 
-import {
-    supabaseReal,
-    isSupabaseConfigured as isRealConfigured,
-    isSupabaseConnected as checkRealConnection
-} from './supabaseRealClient';
+// Re-export everything from the new clean client
+export { supabase, getCurrentUserId, isAuthenticated } from './supabase';
 
-import {
-    db as localDbClient,
-    localDb as localDbAlias,
-    generateUUID as genUUID,
-    getCurrentTimestamp as getTimestamp
-} from './localStorageClient';
-import { localAuth } from './localAuthClient';
+// For backward compatibility with old code that checks this
+export const isSupabaseConfigured = true;
 
-// تصدير الأدوات المساعدة
-export const generateUUID = genUUID;
-export const getCurrentTimestamp = getTimestamp;
+// Helper constants for compatibility
+export const currentStorageMode = 'supabase';
 
-// تحديد العميل المستخدم
-const USE_REAL_CLIENT = isRealConfigured;
+// Helper functions for compatibility (used by many services)
+export const generateUUID = (): string => {
+    return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+};
 
-console.log(`🔌 Supabase Client Mode: ${USE_REAL_CLIENT ? 'REAL (Cloud)' : 'LOCAL (Offline)'}`);
-
-// العميل الموحد
-export const supabase = USE_REAL_CLIENT
-    ? supabaseReal
-    : {
-        ...localDbClient,
-        auth: localAuth
-    };
-
-// تصدير الحالة
-export const isSupabaseConfigured = USE_REAL_CLIENT;
-export const isSupabaseConnected = USE_REAL_CLIENT ? checkRealConnection : async () => true;
-export const currentStorageMode = USE_REAL_CLIENT ? 'real' : 'local';
-
-// تصدير العملاء للاستخدام المباشر عند الحاجة
-export const db = localDbClient;
-export const localDb = localDbAlias;
-
-export default supabase;
+export const getCurrentTimestamp = (): string => {
+    return new Date().toISOString();
+};

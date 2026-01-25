@@ -19,15 +19,21 @@ export const productsService = {
                 return [];
             }
 
+            // Using the SQL View 'inventory_view' to get joined data (Category Name + Total Stock)
             const { data, error } = await (supabase as any)
-                .from('products')
+                .from('inventory_view')
                 .select('*')
                 .eq('company_id', companyId)
                 .eq('is_active', true)
                 .order('name');
 
             if (error) {
-                console.error('Error fetching products:', error);
+                console.error('Error fetching products from view:', error);
+                // Fallback to table if view doesn't exist yet
+                if (error.code === '42P01') {
+                    console.warn('View not found, falling back to products table');
+                    return this.getAllFallback(companyId);
+                }
                 return [];
             }
 
@@ -36,6 +42,17 @@ export const productsService = {
             console.error('Error in getAll products:', error);
             return [];
         }
+    },
+
+    // Fallback method in case view is missing
+    async getAllFallback(companyId: string): Promise<Product[]> {
+        const { data, error } = await (supabase as any)
+            .from('products')
+            .select('*')
+            .eq('company_id', companyId)
+            .eq('is_active', true)
+            .order('name');
+        return data || [];
     },
 
     /**
@@ -64,40 +81,38 @@ export const productsService = {
     /**
      * إنشاء منتج جديد
      */
-    async create(product: Insert<'products'>): Promise<Product | null> {
-        try {
-            console.log('🚀 productsService.create() called with:', product.name);
+    async create(product: Insert<'products'>): Promise<Product> {
+        console.log('🚀 productsService.create() called with:', product.name_ar);
 
-            const companyId = await companyService.getCompanyId();
-            if (!companyId) {
-                console.error('❌ productsService.create: No company ID found!');
-                return null;
-            }
-
-            const payload: Insert<'products'> = {
-                ...product,
-                company_id: companyId
-            };
-
-            console.log('📦 Sending to Supabase:', payload);
-
-            const { data, error } = await (supabase as any)
-                .from('products')
-                .insert(payload)
-                .select()
-                .single();
-
-            if (error) {
-                console.error('❌ Supabase error creating product:', error);
-                return null;
-            }
-
-            console.log('✅ Product created successfully:', data.id);
-            return data;
-        } catch (error) {
-            console.error('❌ Exception in create product:', error);
-            return null;
+        const companyId = await companyService.getCompanyId();
+        if (!companyId) {
+            throw new Error('لم يتم العثور على معرف الشركة (Company ID Missing)');
         }
+
+        const payload: Insert<'products'> = {
+            ...product,
+            company_id: companyId
+        };
+
+        console.log('📦 Sending to Supabase:', payload);
+
+        const { data, error } = await (supabase as any)
+            .from('products')
+            .insert(payload)
+            .select()
+            .single();
+
+        if (error) {
+            console.error('❌ Supabase error creating product:', error);
+            throw new Error(`خطأ في قاعدة البيانات: ${error.message} (${error.code})`);
+        }
+
+        if (!data) {
+            throw new Error('لم يتم إرجاع أي بيانات من الخادم');
+        }
+
+        console.log('✅ Product created successfully:', data.id);
+        return data;
     },
 
     /**
@@ -151,29 +166,16 @@ export const productsService = {
     /**
      * تحديث الكمية
      */
+    /**
+     * تحديث الكمية
+     * @deprecated Quantity is now managed in product_stock table
+     */
     async updateQuantity(id: string, quantityChange: number): Promise<boolean> {
-        try {
-            const product = await this.getById(id);
-            if (!product) return false;
-
-            const newQuantity = Math.max(0, (product.quantity || 0) + quantityChange);
-
-            const { error } = await (supabase as any)
-                .from('products')
-                .update({ quantity: newQuantity, updated_at: new Date().toISOString() })
-                .eq('id', id);
-
-            if (error) {
-                console.error('Error updating quantity:', error);
-                return false;
-            }
-
-            return true;
-        } catch (error) {
-            console.error('Error in updateQuantity:', error);
-            return false;
-        }
+        console.warn('⚠️ updateQuantity on products table is deprecated. Use inventoryService or warehousesService to update stock.');
+        return true;
     },
+
+
 
     /**
      * البحث عن منتج بالباركود

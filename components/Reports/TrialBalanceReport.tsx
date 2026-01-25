@@ -8,8 +8,18 @@ import DataGrid from '../Grid/DataGrid';
 import { reportsService } from '../../services/reportsService';
 import { useAuthUser } from '../../hooks/useAuthUser';
 import { useApp } from '../../context/AppContext';
-import type { TrialBalanceEntry } from '../../types/supabase-types';
 import { Activity, RefreshCw, AlertCircle, CheckCircle } from 'lucide-react';
+
+// Type definition for Trial Balance Entry
+interface TrialBalanceEntry {
+    id: string;
+    code: string;
+    name: string;
+    type: 'asset' | 'liability' | 'equity' | 'revenue' | 'expense';
+    total_debit: number;
+    total_credit: number;
+    net_balance: number;
+}
 
 const TrialBalanceReport: React.FC = () => {
     const { user } = useAuthUser();

@@ -31,7 +31,7 @@ const PurchaseExcelGrid: React.FC<PurchaseExcelGridProps> = ({ data, onRowDouble
     { key: 'date', label: 'التاريخ', visible: true, width: 120 },
     { key: 'supplierName', label: 'المورد', visible: true, width: 220 },
     { key: 'paymentMethod', label: 'طريقة الدفع', visible: true, width: 110 },
-    { key: 'paymentStatus', label: 'حالة السداد', visible: true, width: 110 },
+
     { key: 'grandTotal', label: 'الإجمالي', visible: true, width: 140 },
   ]);
 
@@ -150,13 +150,9 @@ const PurchaseExcelGrid: React.FC<PurchaseExcelGridProps> = ({ data, onRowDouble
                 </td>
                 {visibleColumns.map(col => (
                   <td key={col.key} className="p-3 border border-slate-100 dark:border-slate-800 truncate">
-                    {col.key === 'paymentStatus' ? (
-                      <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase border ${row.paymentStatus === 'paid' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-rose-50 text-rose-600 border-rose-100'
-                        }`}>
-                        {row.paymentStatus === 'paid' ? 'مسددة' : 'آجلة'}
-                      </span>
-                    ) : col.key === 'grandTotal' ? (
-                      <span className="font-black tabular-nums">{row.grandTotal.toLocaleString()} SAR</span>
+
+                    {col.key === 'grandTotal' ? (
+                      <span className="font-black tabular-nums">{(row.grandTotal || 0).toLocaleString()} SAR</span>
                     ) : (
                       <span className="font-bold">{String(row[col.key as keyof Purchase] || '-')}</span>
                     )}

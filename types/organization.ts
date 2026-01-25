@@ -1,45 +1,51 @@
 /**
  * Organization Types - أنواع الشركة والمستخدمين
- * نظام شامل للشركات والمستخدمين والصلاحيات
+ * متوافق مع قاعدة البيانات الجديدة (Supabase)
  */
 
-// أدوار المستخدمين - مبسط: فقط المدير مع جميع الصلاحيات
-// أدوار المستخدمين
-export type UserRole = 'admin' | 'manager' | 'accountant' | 'employee';
+import { Database } from './supabase-database';
 
-// أسماء الأدوار بالعربية
+export type CompanyRow = Database['public']['Tables']['companies']['Row'];
+export type ProfileRow = Database['public']['Tables']['profiles']['Row'];
+export type UserCompanyRow = Database['public']['Tables']['user_companies']['Row'];
+
+// أدوار المستخدمين
+export type UserRole = 'admin' | 'manager' | 'accountant' | 'cashier' | 'viewer' | 'employee';
+
 export const ROLE_NAMES: Record<UserRole, string> = {
     admin: 'مدير النظام',
     manager: 'مدير',
     accountant: 'محاسب',
+    cashier: 'كاشير',
+    viewer: 'مشاهد',
     employee: 'موظف'
 };
 
 // الشركة
-export interface Company {
-    id: string;
-    name: string;
-    nameEn?: string;
-    logo?: string;
-    phone?: string;
-    email?: string;
-    address?: string;
-    taxNumber?: string;           // الرقم الضريبي
-    commercialRegister?: string;  // السجل التجاري
-    createdAt: string;
-    updatedAt: string;
-    isActive: boolean;
-    settings: CompanySettings;
+export interface Company extends CompanyRow {
+    // Legacy mapping helpers
+    taxNumber?: string;
+    baseCurrencyCode?: string;
 }
 
-// إعدادات الشركة
-export interface CompanySettings {
-    defaultCurrency: string;
-    timezone: string;
-    fiscalYearStart: string;   // MM-DD format
+// المستخدم
+export interface User extends ProfileRow {
+    // Current active role in the app
+    role: UserRole | string;
+    companyId?: string;
+    name?: string; // For backward compatibility
+    isActive?: boolean; // For backward compatibility
 }
 
-// مستخدم الشركة
+// بروفايل المستخدم في شركة
+export interface UserProfile extends ProfileRow {
+    // Extended with current company context
+    company_id: string;
+    is_active: boolean;
+    name?: string; // For backward compatibility
+}
+
+// مستخدم الشركة - CompanyUser
 export interface CompanyUser {
     id: string;
     name: string;
@@ -49,90 +55,81 @@ export interface CompanyUser {
     isActive: boolean;
     createdAt: string;
     updatedAt: string;
-    lastActiveAt?: string;
-}
-
-// الإعدادات الافتراضية للشركة
-export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
-    defaultCurrency: 'IQD',
-    timezone: 'Asia/Baghdad',
-    fiscalYearStart: '01-01'
-};
-
-// بروفايل المستخدم في شركة
-export interface UserProfile {
-    id: string;
-    user_id: string;
-    company_id: string;
-    name: string;
-    email?: string;
-    phone?: string;
-    avatar?: string;
-    avatar_url?: string;  // للتوافق مع Supabase
-    role: UserRole;
-    is_active: boolean;
-    created_at: string;
-    updated_at: string;
 }
 
 // عضوية المستخدم في شركة
-export interface CompanyMembership {
-    id: string;
-    user_id: string;
-    company_id: string;
-    role: UserRole;
-    is_owner: boolean;
-    is_active: boolean;
-    joined_at: string;
+export interface CompanyMembership extends UserCompanyRow {
+
 }
+
+// إعدادات الشركة
+export interface CompanySettings {
+    invoice_prefix: string;
+    invoice_start_number: number;
+    default_tax_rate: number;
+    default_terms: number;
+    date_format: string;
+    decimal_places: number;
+    currency_symbol: string;
+    auto_generate_vouchers: boolean;
+    [key: string]: any;
+}
+
+export const DEFAULT_COMPANY_SETTINGS = {
+    invoice_prefix: "INV",
+    invoice_start_number: 1000,
+    default_tax_rate: 0,
+    default_terms: 30,
+    date_format: "DD/MM/YYYY",
+    decimal_places: 2,
+    currency_symbol: "د.ع",
+    auto_generate_vouchers: true
+};
 
 // ==========================================
 // Legacy exports for backward compatibility
 // ==========================================
 
-// توافق مع الكود القديم
+// Organization alias
 export interface Organization extends Company { }
 
+// Organization Settings alias
 export interface OrganizationSettings extends CompanySettings { }
 
-// فرع وهمي للتوافق مع الكود القديم (سيتم إزالته لاحقاً)
+// مشاركة بيانات الفرع - Branch Data Sharing
+export interface BranchDataSharing {
+    inventory: boolean;
+    customers: boolean;
+    suppliers: boolean;
+    products: boolean;
+    accounts: boolean;
+    [key: string]: boolean;
+}
+
+// Branch stub for compatibility (branches table exists but handled differently now)
 export interface Branch {
     id: string;
     organizationId: string;
     name: string;
     nameEn?: string;
-    code: string;
+    code: string; // Not in new schema, purely virtual
     address?: string;
     phone?: string;
     email?: string;
     managerId?: string;
-    isMain: boolean;
+    isMain: boolean; // Not in new schema
     isActive: boolean;
     createdAt: string;
     updatedAt: string;
     dataSharing: BranchDataSharing;
 }
 
-export interface BranchDataSharing {
-    unifyProducts: boolean;
-    unifyCustomers: boolean;
-    unifySuppliers: boolean;
-    unifyAccounts: boolean;
-    allowCrossbranchSales: boolean;
-    allowCrossbranchPurchases: boolean;
-    allowCrossbranchTransfers: boolean;
-    viewOtherBranches: 'none' | 'view_only' | 'full_access';
-}
-
 export const DEFAULT_DATA_SHARING: BranchDataSharing = {
-    unifyProducts: true,
-    unifyCustomers: true,
-    unifySuppliers: true,
-    unifyAccounts: true,
-    allowCrossbranchSales: false,
-    allowCrossbranchPurchases: false,
-    allowCrossbranchTransfers: false,
-    viewOtherBranches: 'full_access'
+    inventory: true,
+    customers: true,
+    suppliers: true,
+    products: true,
+    accounts: true
 };
 
 export interface BranchInvitation {

@@ -15,7 +15,7 @@ const TopSuppliersChart: React.FC<TopSuppliersChartProps> = ({ data }) => {
         <div className={`p-4 rounded-2xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'}`}>
             <h3 className={`text-sm font-bold mb-4 ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>الموردين الأكثر تعاملاً (بالقيمة)</h3>
             <div className="h-[300px] w-full" dir="ltr">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                     <BarChart data={data} layout="vertical" margin={{ top: 5, right: 30, left: 40, bottom: 5 }}>
                         <XAxis type="number" hide />
                         <YAxis

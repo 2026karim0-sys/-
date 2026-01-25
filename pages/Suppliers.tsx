@@ -15,12 +15,18 @@ import {
   FileText, PieChart, ShieldCheck, Filter, Settings2
 } from 'lucide-react';
 import { Supplier } from '../types';
+import LoadingScreen from '../components/Common/LoadingScreen';
 
 const Suppliers: React.FC = () => {
   const { showNotification, t } = useApp();
-  const { suppliers, addSupplier, updateSupplier, deleteSupplier } = usePurchases();
+  const { suppliers, addSupplier, updateSupplier, deleteSupplier, loading } = usePurchases();
   const { transactions } = useFinance();
   const { categories, addCategory } = useInventory();
+
+  // Loading Guard
+  if (loading) {
+    return <LoadingScreen />;
+  }
 
   const [activeTab, setActiveTab] = useState<'all' | 'statements' | 'categories'>('all');
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -39,11 +45,11 @@ const Suppliers: React.FC = () => {
   }), [suppliers]);
 
   const filteredData = useMemo(() => {
-    const q = searchQuery.toLowerCase();
+    const q = (searchQuery || '').toLowerCase();
     return suppliers.filter(s =>
-      s.name.toLowerCase().includes(q) ||
-      s.companyName.toLowerCase().includes(q) ||
-      s.taxNumber.includes(q)
+      (s.name || '').toLowerCase().includes(q) ||
+      (s.companyName || '').toLowerCase().includes(q) ||
+      (s.taxNumber || '').includes(q)
     );
   }, [suppliers, searchQuery]);
 
@@ -170,14 +176,14 @@ const Suppliers: React.FC = () => {
                   <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 flex items-center justify-center mb-4">
                     <PieChart size={24} />
                   </div>
-                  <h4 className="text-lg font-black text-slate-900 dark:text-white mb-1">{cat}</h4>
+                  <h4 className="text-lg font-black text-slate-900 dark:text-white mb-1">{typeof cat === 'string' ? cat : (cat as any).name || ''}</h4>
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                    موردين مسجلين: {suppliers.filter(s => s.category === cat).length}
+                    موردين مسجلين: {suppliers.filter(s => s.category === (typeof cat === 'string' ? cat : (cat as any).name || '')).length}
                   </p>
                 </div>
                 <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
                   <span className="text-sm font-black text-primary">
-                    {suppliers.filter(s => s.category === cat).reduce((sum, s) => sum + s.balance, 0).toLocaleString()} ر.س
+                    {suppliers.filter(s => s.category === (typeof cat === 'string' ? cat : (cat as any).name || '')).reduce((sum, s) => sum + s.balance, 0).toLocaleString()} ر.س
                   </span>
                   <button className="text-[10px] font-black text-slate-400 group-hover:text-primary uppercase tracking-widest transition-colors">عرض التفاصيل</button>
                 </div>
@@ -215,7 +221,7 @@ const Suppliers: React.FC = () => {
       <CategoryManagerModal
         isOpen={isCatManagerOpen}
         onClose={() => setIsCatManagerOpen(false)}
-        categories={categories}
+        categories={categories.map(c => typeof c === 'string' ? c : (c as any).name || '')}
         onAdd={(cat) => { addCategory(cat); showNotification('تمت إضافة التصنيف الجديد'); }}
       />
     </div>

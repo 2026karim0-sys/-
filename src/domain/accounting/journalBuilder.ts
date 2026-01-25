@@ -1,77 +1,32 @@
 /**
- * Domain: Journal Entry Builder
- * بناء قيود اليومية المحاسبية
- * 
- * ⚠️ هذا الملف يحتوي على منطق محاسبي بحت - لا يستخدم React أو Context أو قاعدة بيانات
- * 
- * المسؤوليات:
- * - بناء سطور القيود (debit/credit lines)
- * - التحقق من توازن القيد
- * - تحديد أكواد الحسابات الصحيحة
+ * Journal Builder - Stub Implementation
+ * بناء القيود المحاسبية الآلية
  */
 
 import { AccountId } from '../../types/domain/money';
 
-// ============================================
-// Account Codes (أكواد الحسابات الافتراضية)
-// ============================================
-
+// Account Codes Constants
 export const ACCOUNT_CODES = {
-    // الأصول
-    CASH: '1111',           // الصندوق
-    BANK: '1112',           // البنك
-    RECEIVABLES: '1120',    // العملاء
-    INVENTORY: '1130',      // المخزون
+    CASH: '111',
+    BANK: '112',
+    RECEIVABLES: '113',
+    INVENTORY: '114',
+    PAYABLES: '211',
+    SALES_REVENUE: '41',
+    COGS: '51',
+    EXPENSES: '52',
+    FX_GAIN: '421',
+    FX_LOSS: '521'
+};
 
-    // الخصوم
-    PAYABLES: '2110',       // الموردين
-
-    // الإيرادات
-    SALES_REVENUE: '4100',  // إيراد المبيعات
-    FX_GAIN: '400001',      // أرباح فروق عملة
-
-    // المصروفات
-    COGS: '5100',           // تكلفة البضاعة المباعة
-    OPERATING_EXPENSE: '5200', // مصروفات تشغيلية
-    FX_LOSS: '500001',      // خسائر فروق عملة
-
-    // حقوق الملكية
-    RETAINED_EARNINGS: '3200', // الأرباح المحتجزة
-} as const;
-
-// ============================================
-// Types
-// ============================================
-
-export interface JournalLine {
-    accountId: AccountId;
-    accountCode: string;
-    debit: number;
-    credit: number;
-    currency: string;
-    exchangeRate: number;
-    debitBase: number;      // بعملة الأساس (SAR)
-    creditBase: number;     // بعملة الأساس (SAR)
-    description: string;
-}
-
-export interface JournalBuildResult {
-    lines: JournalLine[];
-    isBalanced: boolean;
-    totalDebit: number;
-    totalCredit: number;
-    description: string;
-}
-
+// Input Types
 export interface SaleInput {
     invoiceNumber: string;
     subtotal: number;
     discountAmount: number;
     taxAmount: number;
     totalAmount: number;
-    paymentMethod: 'cash' | 'credit' | 'bank_transfer';
-    currency?: string;
-    exchangeRate?: number;
+    paymentMethod: 'cash' | 'credit';
 }
 
 export interface SaleItemInput {
@@ -86,9 +41,7 @@ export interface PurchaseInput {
     discountAmount: number;
     taxAmount: number;
     totalAmount: number;
-    paymentMethod: 'cash' | 'credit' | 'bank_transfer';
-    currency?: string;
-    exchangeRate?: number;
+    paymentMethod: 'cash' | 'credit';
 }
 
 export interface ExpenseInput {
@@ -96,8 +49,6 @@ export interface ExpenseInput {
     description: string;
     amount: number;
     expenseAccountId: AccountId;
-    currency?: string;
-    exchangeRate?: number;
 }
 
 export interface VoucherInput {
@@ -106,440 +57,206 @@ export interface VoucherInput {
     amount: number;
     partyName: string;
     partyAccountId: AccountId;
-    currency?: string;
-    exchangeRate?: number;
-    invoiceExchangeRate?: number;   // سعر صرف الفاتورة الأصلية
+    currency: string;
+    exchangeRate: number;
+    invoiceExchangeRate: number;
 }
 
-// ============================================
-// Helper: Create Journal Line
-// ============================================
+// Output Types
+export interface JournalLine {
+    accountId: AccountId;
+    debit: number;
+    credit: number;
+    description: string;
+}
 
-const createLine = (
-    accountId: string,
-    accountCode: string,
-    debit: number,
-    credit: number,
-    description: string,
-    currency: string = 'SAR',
-    exchangeRate: number = 1
-): JournalLine => ({
-    accountId: accountId as AccountId,
-    accountCode,
-    debit,
-    credit,
-    currency,
-    exchangeRate,
-    debitBase: debit * exchangeRate,
-    creditBase: credit * exchangeRate,
-    description
-});
+export interface JournalResult {
+    description: string;
+    lines: JournalLine[];
+}
 
-// ============================================
-// Build Sale Journal Lines
-// ============================================
+// Builder Functions
 
 /**
- * بناء سطور قيد المبيعات
- * 
- * القيد:
- * - من حـ/ الصندوق أو العملاء (حسب طريقة الدفع)
- * - إلى حـ/ المبيعات
+ * بناء قيد المبيعات
  */
-export const buildSaleJournalLines = (
+export function buildSaleJournalLines(
     sale: SaleInput,
     debitAccountId: AccountId,
     salesAccountId: AccountId
-): JournalBuildResult => {
-    const currency = sale.currency || 'SAR';
-    const exchangeRate = sale.exchangeRate || 1;
+): JournalResult {
+    const lines: JournalLine[] = [];
 
-    // تحديد كود الحساب المدين
-    const debitAccountCode = sale.paymentMethod === 'cash'
-        ? ACCOUNT_CODES.CASH
-        : ACCOUNT_CODES.RECEIVABLES;
+    // مدين: النقدية أو العملاء
+    lines.push({
+        accountId: debitAccountId,
+        debit: sale.totalAmount,
+        credit: 0,
+        description: `مبيعات فاتورة ${sale.invoiceNumber}`
+    });
 
-    const lines: JournalLine[] = [
-        // مدين: الصندوق/العملاء
-        createLine(
-            debitAccountId,
-            debitAccountCode,
-            sale.totalAmount,
-            0,
-            `فاتورة مبيعات رقم ${sale.invoiceNumber}`,
-            currency,
-            exchangeRate
-        ),
-        // دائن: المبيعات (شامل الضريبة للتبسيط)
-        createLine(
-            salesAccountId,
-            ACCOUNT_CODES.SALES_REVENUE,
-            0,
-            sale.totalAmount,
-            `إيراد مبيعات فاتورة ${sale.invoiceNumber}`,
-            currency,
-            exchangeRate
-        )
-    ];
-
-    const totalDebit = lines.reduce((sum, l) => sum + l.debitBase, 0);
-    const totalCredit = lines.reduce((sum, l) => sum + l.creditBase, 0);
+    // دائن: إيرادات المبيعات
+    lines.push({
+        accountId: salesAccountId,
+        debit: 0,
+        credit: sale.totalAmount,
+        description: `مبيعات فاتورة ${sale.invoiceNumber}`
+    });
 
     return {
-        lines,
-        isBalanced: Math.abs(totalDebit - totalCredit) < 0.001,
-        totalDebit,
-        totalCredit,
-        description: `قيد مبيعات: فاتورة ${sale.invoiceNumber}`
+        description: `قيد مبيعات - فاتورة رقم ${sale.invoiceNumber}`,
+        lines
     };
-};
-
-// ============================================
-// Build COGS Journal Lines (تكلفة البضاعة المباعة)
-// ============================================
+}
 
 /**
- * بناء سطور قيد تكلفة البضاعة المباعة
- * 
- * القيد:
- * - من حـ/ تكلفة البضاعة المباعة
- * - إلى حـ/ المخزون
+ * بناء قيد تكلفة البضاعة المباعة
  */
-export const buildCOGSJournalLines = (
+export function buildCOGSJournalLines(
     invoiceNumber: string,
     items: SaleItemInput[],
     cogsAccountId: AccountId,
     inventoryAccountId: AccountId
-): JournalBuildResult => {
-    // حساب إجمالي التكلفة
-    const totalCost = items.reduce((sum, item) => sum + (item.costPrice * item.quantity), 0);
+): JournalResult {
+    const totalCost = items.reduce((sum, item) => sum + (item.quantity * item.costPrice), 0);
 
-    if (totalCost <= 0) {
-        return {
-            lines: [],
-            isBalanced: true,
-            totalDebit: 0,
-            totalCredit: 0,
-            description: 'لا توجد تكلفة'
-        };
+    if (totalCost === 0) {
+        return { description: '', lines: [] };
     }
 
     const lines: JournalLine[] = [
-        // مدين: تكلفة البضاعة المباعة
-        createLine(
-            cogsAccountId,
-            ACCOUNT_CODES.COGS,
-            totalCost,
-            0,
-            `تكلفة مبيعات فاتورة ${invoiceNumber}`
-        ),
-        // دائن: المخزون
-        createLine(
-            inventoryAccountId,
-            ACCOUNT_CODES.INVENTORY,
-            0,
-            totalCost,
-            `صرف مخزون فاتورة ${invoiceNumber}`
-        )
+        {
+            accountId: cogsAccountId,
+            debit: totalCost,
+            credit: 0,
+            description: `تكلفة بضاعة مباعة - فاتورة ${invoiceNumber}`
+        },
+        {
+            accountId: inventoryAccountId,
+            debit: 0,
+            credit: totalCost,
+            description: `تخفيض مخزون - فاتورة ${invoiceNumber}`
+        }
     ];
 
     return {
-        lines,
-        isBalanced: true,
-        totalDebit: totalCost,
-        totalCredit: totalCost,
-        description: `قيد تكلفة: فاتورة ${invoiceNumber}`
+        description: `قيد تكلفة البضاعة المباعة - فاتورة رقم ${invoiceNumber}`,
+        lines
     };
-};
-
-// ============================================
-// Build Purchase Journal Lines
-// ============================================
+}
 
 /**
- * بناء سطور قيد المشتريات
- * 
- * القيد:
- * - من حـ/ المخزون
- * - إلى حـ/ الموردين أو الصندوق
+ * بناء قيد المشتريات
  */
-export const buildPurchaseJournalLines = (
+export function buildPurchaseJournalLines(
     purchase: PurchaseInput,
     inventoryAccountId: AccountId,
     creditAccountId: AccountId
-): JournalBuildResult => {
-    const currency = purchase.currency || 'SAR';
-    const exchangeRate = purchase.exchangeRate || 1;
-
-    // تحديد كود الحساب الدائن
-    const creditAccountCode = purchase.paymentMethod === 'cash'
-        ? ACCOUNT_CODES.CASH
-        : ACCOUNT_CODES.PAYABLES;
-
-    // المخزون = الصافي + الضريبة (للتبسيط)
-    const inventoryAmount = purchase.subtotal - purchase.discountAmount + purchase.taxAmount;
-
+): JournalResult {
     const lines: JournalLine[] = [
-        // مدين: المخزون
-        createLine(
-            inventoryAccountId,
-            ACCOUNT_CODES.INVENTORY,
-            inventoryAmount,
-            0,
-            `شراء بضاعة فاتورة ${purchase.invoiceNumber}`,
-            currency,
-            exchangeRate
-        ),
-        // دائن: الموردين/الصندوق
-        createLine(
-            creditAccountId,
-            creditAccountCode,
-            0,
-            purchase.totalAmount,
-            `استحقاق مشتريات فاتورة ${purchase.invoiceNumber}`,
-            currency,
-            exchangeRate
-        )
+        {
+            accountId: inventoryAccountId,
+            debit: purchase.totalAmount,
+            credit: 0,
+            description: `مشتريات فاتورة ${purchase.invoiceNumber}`
+        },
+        {
+            accountId: creditAccountId,
+            debit: 0,
+            credit: purchase.totalAmount,
+            description: `مشتريات فاتورة ${purchase.invoiceNumber}`
+        }
     ];
 
-    const totalDebit = lines.reduce((sum, l) => sum + l.debitBase, 0);
-    const totalCredit = lines.reduce((sum, l) => sum + l.creditBase, 0);
-
     return {
-        lines,
-        isBalanced: Math.abs(totalDebit - totalCredit) < 0.001,
-        totalDebit,
-        totalCredit,
-        description: `قيد مشتريات: فاتورة ${purchase.invoiceNumber}`
+        description: `قيد مشتريات - فاتورة رقم ${purchase.invoiceNumber}`,
+        lines
     };
-};
-
-// ============================================
-// Build Expense Journal Lines
-// ============================================
+}
 
 /**
- * بناء سطور قيد المصروفات
- * 
- * القيد:
- * - من حـ/ المصروف (حسب التصنيف)
- * - إلى حـ/ الصندوق
+ * بناء قيد المصروفات
  */
-export const buildExpenseJournalLines = (
+export function buildExpenseJournalLines(
     expense: ExpenseInput,
     cashAccountId: AccountId
-): JournalBuildResult => {
-    const currency = expense.currency || 'SAR';
-    const exchangeRate = expense.exchangeRate || 1;
-
+): JournalResult {
     const lines: JournalLine[] = [
-        // مدين: حساب المصروف
-        createLine(
-            expense.expenseAccountId,
-            ACCOUNT_CODES.OPERATING_EXPENSE,
-            expense.amount,
-            0,
-            expense.description || `مصروف رقم ${expense.expenseNumber}`,
-            currency,
-            exchangeRate
-        ),
-        // دائن: الصندوق
-        createLine(
-            cashAccountId,
-            ACCOUNT_CODES.CASH,
-            0,
-            expense.amount,
-            `دفع مصروف ${expense.expenseNumber}`,
-            currency,
-            exchangeRate
-        )
+        {
+            accountId: expense.expenseAccountId,
+            debit: expense.amount,
+            credit: 0,
+            description: expense.description
+        },
+        {
+            accountId: cashAccountId,
+            debit: 0,
+            credit: expense.amount,
+            description: expense.description
+        }
     ];
 
     return {
-        lines,
-        isBalanced: true,
-        totalDebit: expense.amount * exchangeRate,
-        totalCredit: expense.amount * exchangeRate,
-        description: `قيد مصروف: ${expense.description}`
+        description: `قيد مصروف - ${expense.expenseNumber}: ${expense.description}`,
+        lines
     };
-};
-
-// ============================================
-// Build Voucher Journal Lines (with FX handling)
-// ============================================
+}
 
 /**
- * بناء سطور قيد السند مع معالجة فروقات العملة
- * 
- * سند قبض:
- * - من حـ/ الصندوق (بسعر السند)
- * - إلى حـ/ العميل (بسعر الفاتورة)
- * - فرق → ربح أو خسارة عملة
- * 
- * سند صرف:
- * - من حـ/ المورد (بسعر الفاتورة)
- * - إلى حـ/ الصندوق (بسعر السند)
- * - فرق → ربح أو خسارة عملة
+ * بناء قيد السند
  */
-export const buildVoucherJournalLines = (
+export function buildVoucherJournalLines(
     voucher: VoucherInput,
     cashAccountId: AccountId,
     fxGainAccountId?: AccountId,
     fxLossAccountId?: AccountId
-): JournalBuildResult => {
-    const currency = voucher.currency || 'SAR';
-    const exchangeRate = voucher.exchangeRate || 1;
-    const invoiceRate = voucher.invoiceExchangeRate || exchangeRate;
-
-    const amountBase = voucher.amount * exchangeRate;       // المبلغ بالريال (سعر السند)
-    const invoiceAmountBase = voucher.amount * invoiceRate; // المبلغ بالريال (سعر الفاتورة)
-
+): JournalResult {
     const lines: JournalLine[] = [];
 
     if (voucher.voucherType === 'receipt') {
-        // سند قبض
-
-        // من الصندوق
-        lines.push(createLine(
-            cashAccountId,
-            ACCOUNT_CODES.CASH,
-            voucher.amount,
-            0,
-            `سند قبض رقم ${voucher.voucherNumber}`,
-            currency,
-            exchangeRate
-        ));
-
-        // إلى العميل
-        lines.push(createLine(
-            voucher.partyAccountId,
-            ACCOUNT_CODES.RECEIVABLES,
-            0,
-            voucher.amount,
-            `استلام من ${voucher.partyName}`,
-            currency,
-            invoiceRate
-        ));
-
-        // معالجة فرق العملة
-        const diff = amountBase - invoiceAmountBase;
-
-        if (Math.abs(diff) > 0.01) {
-            if (diff > 0 && fxGainAccountId) {
-                // ربح عملة (استلمنا أكثر)
-                lines.push(createLine(
-                    fxGainAccountId,
-                    ACCOUNT_CODES.FX_GAIN,
-                    0,
-                    0,
-                    `أرباح فروق عملة - سند ${voucher.voucherNumber}`,
-                    'SAR',
-                    1
-                ));
-                // تعديل القيمة بالريال للسطر الأخير
-                lines[lines.length - 1].creditBase = diff;
-            } else if (diff < 0 && fxLossAccountId) {
-                // خسارة عملة (استلمنا أقل)
-                lines.push(createLine(
-                    fxLossAccountId,
-                    ACCOUNT_CODES.FX_LOSS,
-                    0,
-                    0,
-                    `خسائر فروق عملة - سند ${voucher.voucherNumber}`,
-                    'SAR',
-                    1
-                ));
-                lines[lines.length - 1].debitBase = Math.abs(diff);
-            }
-        }
-
+        // سند قبض: مدين النقدية، دائن العميل
+        lines.push({
+            accountId: cashAccountId,
+            debit: voucher.amount,
+            credit: 0,
+            description: `سند قبض ${voucher.voucherNumber} - ${voucher.partyName}`
+        });
+        lines.push({
+            accountId: voucher.partyAccountId,
+            debit: 0,
+            credit: voucher.amount,
+            description: `سند قبض ${voucher.voucherNumber} - ${voucher.partyName}`
+        });
     } else {
-        // سند صرف
-
-        // من المورد
-        lines.push(createLine(
-            voucher.partyAccountId,
-            ACCOUNT_CODES.PAYABLES,
-            voucher.amount,
-            0,
-            `دفع لـ ${voucher.partyName}`,
-            currency,
-            invoiceRate
-        ));
-
-        // إلى الصندوق
-        lines.push(createLine(
-            cashAccountId,
-            ACCOUNT_CODES.CASH,
-            0,
-            voucher.amount,
-            `سند صرف رقم ${voucher.voucherNumber}`,
-            currency,
-            exchangeRate
-        ));
-
-        // معالجة فرق العملة (عكس سند القبض)
-        const diff = amountBase - invoiceAmountBase;
-
-        if (Math.abs(diff) > 0.01) {
-            if (diff > 0 && fxLossAccountId) {
-                // خسارة (دفعنا أكثر)
-                lines.push(createLine(
-                    fxLossAccountId,
-                    ACCOUNT_CODES.FX_LOSS,
-                    0,
-                    0,
-                    `خسائر فروق عملة - سند ${voucher.voucherNumber}`,
-                    'SAR',
-                    1
-                ));
-                lines[lines.length - 1].debitBase = diff;
-            } else if (diff < 0 && fxGainAccountId) {
-                // ربح (دفعنا أقل)
-                lines.push(createLine(
-                    fxGainAccountId,
-                    ACCOUNT_CODES.FX_GAIN,
-                    0,
-                    0,
-                    `أرباح فروق عملة - سند ${voucher.voucherNumber}`,
-                    'SAR',
-                    1
-                ));
-                lines[lines.length - 1].creditBase = Math.abs(diff);
-            }
-        }
+        // سند صرف: مدين المورد، دائن النقدية
+        lines.push({
+            accountId: voucher.partyAccountId,
+            debit: voucher.amount,
+            credit: 0,
+            description: `سند صرف ${voucher.voucherNumber} - ${voucher.partyName}`
+        });
+        lines.push({
+            accountId: cashAccountId,
+            debit: 0,
+            credit: voucher.amount,
+            description: `سند صرف ${voucher.voucherNumber} - ${voucher.partyName}`
+        });
     }
 
-    const totalDebit = lines.reduce((sum, l) => sum + l.debitBase, 0);
-    const totalCredit = lines.reduce((sum, l) => sum + l.creditBase, 0);
+    // Handle exchange rate differences if needed
+    const fxDiff = voucher.amount * (voucher.exchangeRate - voucher.invoiceExchangeRate);
+    if (fxDiff !== 0 && fxGainAccountId && fxLossAccountId) {
+        const fxAccountId = fxDiff > 0 ? fxGainAccountId : fxLossAccountId;
+        lines.push({
+            accountId: fxAccountId,
+            debit: fxDiff < 0 ? Math.abs(fxDiff) : 0,
+            credit: fxDiff > 0 ? fxDiff : 0,
+            description: `فرق عملة - سند ${voucher.voucherNumber}`
+        });
+    }
 
     return {
-        lines,
-        isBalanced: Math.abs(totalDebit - totalCredit) < 0.001,
-        totalDebit,
-        totalCredit,
-        description: `قيد ${voucher.voucherType === 'receipt' ? 'قبض' : 'صرف'}: سند ${voucher.voucherNumber}`
+        description: `قيد ${voucher.voucherType === 'receipt' ? 'سند قبض' : 'سند صرف'} - ${voucher.voucherNumber}`,
+        lines
     };
-};
-
-// ============================================
-// Validation Helpers
-// ============================================
-
-/**
- * التحقق من توازن القيد (إجمالي المدين = إجمالي الدائن)
- */
-export const isJournalBalanced = (lines: JournalLine[]): boolean => {
-    const totalDebit = lines.reduce((sum, l) => sum + l.debitBase, 0);
-    const totalCredit = lines.reduce((sum, l) => sum + l.creditBase, 0);
-    return Math.abs(totalDebit - totalCredit) < 0.0001;
-};
-
-/**
- * حساب الفرق بين المدين والدائن
- */
-export const getJournalDifference = (lines: JournalLine[]): number => {
-    const totalDebit = lines.reduce((sum, l) => sum + l.debitBase, 0);
-    const totalCredit = lines.reduce((sum, l) => sum + l.creditBase, 0);
-    return totalDebit - totalCredit;
-};
+}

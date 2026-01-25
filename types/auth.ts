@@ -3,7 +3,7 @@
  * النظام المبسط لا يحتاج مصادقة متقدمة
  */
 
-import { Company, CompanyUser, UserRole } from './organization';
+import { Company } from './organization';
 
 // المستخدم المصادق (مبسط)
 export interface AuthUser {
@@ -13,7 +13,7 @@ export interface AuthUser {
     name: string;
     avatar?: string;
     phone?: string;
-    role: UserRole;
+    role: string;
     isActive: boolean;
     createdAt: string;
     lastLoginAt?: string;

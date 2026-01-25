@@ -72,12 +72,28 @@ import { useUser } from './app/UserContext';
 const SettingsContext = createContext<SettingsContextValue | undefined>(undefined);
 
 // ===================== Provider =====================
+import { useCompany } from './CompanyContext'; // Import hook
+
+// ...
+
 export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const { user, currentCompany } = useUser();
+    const { user, companyId } = useUser();
+    // Use Company Hub
+    const {
+        companies,
+        activeCompanyId,
+        activeCompany,
+        addCompany,
+        updateCompany,
+        deleteCompany,
+        switchCompany
+    } = useCompany();
+
     const [settings, setSettings] = useState<AppSettingsExtended>(getDefaultSettings);
-    // Companies now managed via Supabase (fetched on load) - keeping local state for UI consistency momentarily
-    const [companies, setCompanies] = useState<CompanyInfo[]>([getDefaultCompany()]);
-    const [activeCompanyId, setActiveCompanyId] = useState<string>('default');
+
+    // REMOVED: Local companies state
+    // const [companies, setCompanies] = useState<CompanyInfo[]>([getDefaultCompany()]);
+    // const [activeCompanyId, setActiveCompanyId] = useState<string>('default');
 
     // New States for Backend Data
     const [branches, setBranches] = useState<Branch[]>([]);
@@ -86,23 +102,24 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     const [isLoading, setIsLoading] = useState(false);
 
-    // Load company from Supabase when user's companyId changes
+    // Initial Load - Settings Only
     useEffect(() => {
-        const loadCompany = async () => {
-            if (!user?.companyId || user.companyId === 'default-company-id') {
-                return;
-            }
-
-            const companyInfo = await loadCompanyFromSupabase(user.companyId);
-            if (companyInfo) {
-                console.log('✅ Loaded company from Supabase:', companyInfo.name);
-                setCompanies([companyInfo]);
-                setActiveCompanyId(companyInfo.id);
+        const loadSettingsOnly = async () => {
+            // Logic to just load SETTINGS based on activeCompanyId
+            // company loading is now handled by CompanyContext
+            if (activeCompanyId && activeCompanyId !== 'default') {
+                const { settings: backendSettings } = await loadCompanyFromSupabase(activeCompanyId);
+                if (backendSettings && Object.keys(backendSettings).length > 0) {
+                    setSettings(prev => ({
+                        ...prev,
+                        ...backendSettings,
+                        lastUpdated: new Date().toISOString()
+                    }));
+                }
             }
         };
-
-        loadCompany();
-    }, [user?.companyId]);
+        loadSettingsOnly();
+    }, [activeCompanyId]);
 
     // Initial Data Fetch - Using settingsApiService
     const refreshData = useCallback(async () => {
@@ -117,19 +134,31 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
                 setFiscalPeriods(result.data.fiscalPeriods);
 
                 // Update settings with backend data
+                let newSettings = { ...settings };
+                let hasChanges = false;
+
+                // 1. Merge Settings JSONB
+                if (result.data.settings) {
+                    newSettings = { ...newSettings, ...result.data.settings };
+                    hasChanges = true;
+                }
+
+                // 2. Merge Currencies & Exchange Rates (Service takes precedence)
                 if (result.data.currencies.length > 0 || result.data.exchangeRates.length > 0) {
-                    setSettings(prev => ({
-                        ...prev,
-                        currency: {
-                            ...prev.currency,
-                            currencies: result.data.currencies.length > 0
-                                ? result.data.currencies as any
-                                : prev.currency.currencies,
-                            exchangeRates: result.data.exchangeRates.length > 0
-                                ? result.data.exchangeRates
-                                : prev.currency.exchangeRates
-                        }
-                    }));
+                    newSettings.currency = {
+                        ...newSettings.currency,
+                        currencies: result.data.currencies.length > 0
+                            ? result.data.currencies as any
+                            : newSettings.currency.currencies,
+                        exchangeRates: result.data.exchangeRates.length > 0
+                            ? result.data.exchangeRates
+                            : newSettings.currency.exchangeRates
+                    };
+                    hasChanges = true;
+                }
+
+                if (hasChanges) {
+                    setSettings(newSettings);
                 }
             }
         } catch (error: any) {
@@ -139,21 +168,28 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         } finally {
             setIsLoading(false);
         }
-    }, [activeCompanyId]);
+    }, [activeCompanyId]); // Removed settings dependency to avoid infinite loop
 
     useEffect(() => {
         refreshData();
     }, [refreshData]);
 
-    // حفظ الإعدادات عند التغيير
+    // حفظ الإعدادات عند التغيير (Debounced Save)
     useEffect(() => {
-        logger.debug('Settings saved');
-    }, [settings]);
+        const timer = setTimeout(() => {
+            if (activeCompanyId && settingsApiService.isValidUUID(activeCompanyId)) {
+                settingsApiService.saveSettings(activeCompanyId, settings)
+                    .then(success => {
+                        if (success) logger.debug('Settings auto-saved to Supabase');
+                    });
+            }
+        }, 2000); // Wait 2 seconds of inactivity
+
+        return () => clearTimeout(timer);
+    }, [settings, activeCompanyId]);
 
     // الشركة النشطة
-    const activeCompany = useMemo(() =>
-        companies.find(c => c.id === activeCompanyId) || companies[0] || null
-        , [companies, activeCompanyId]);
+    // Active Company is now derived from useCompany() hook directly passed through value
 
     // ===== إدارة الفروع - Using branchesApi =====
     const addBranch = useCallback(async (branch: InsertType<Branch>) => {
@@ -218,48 +254,10 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }, []);
 
     // ===== إدارة الشركات (Keep Local wrapper primarily or sync?) =====
-    const addCompany = useCallback((company: Omit<CompanyInfo, 'id' | 'createdAt'>) => {
-        const newCompany: CompanyInfo = {
-            ...company,
-            id: `company_${Date.now()}`,
-            createdAt: new Date().toISOString()
-        };
-        setCompanies(prev => [...prev, newCompany]);
-        logger.info('Company added', { companyId: newCompany.id });
-    }, []);
+    // ===== إدارة الفروع - Using branchesApi =====
+    // Note: Companies actions are now from useCompany()
 
-    const updateCompany = useCallback(async (company: CompanyInfo) => {
-        // حفظ في Supabase using settingsApiService
-        try {
-            await settingsApiService.updateCompany(company);
-            logger.info('Company saved to Supabase', { companyId: company.id });
-        } catch (error) {
-            logger.error('Failed to save company to Supabase');
-        }
-
-        // تحديث الحالة المحلية
-        setCompanies(prev => prev.map(c => c.id === company.id ? { ...company, updatedAt: new Date().toISOString() } : c));
-        logger.info('Company updated', { companyId: company.id });
-    }, []);
-
-    const deleteCompany = useCallback((id: string) => {
-        if (companies.length <= 1) {
-            logger.warn('Cannot delete last company');
-            return;
-        }
-        setCompanies(prev => prev.filter(c => c.id !== id));
-        if (activeCompanyId === id) {
-            setActiveCompanyId(companies[0]?.id || 'default');
-        }
-        logger.info('Company deleted', { companyId: id });
-    }, [companies, activeCompanyId]);
-
-    const switchCompany = useCallback((id: string) => {
-        if (companies.find(c => c.id === id)) {
-            setActiveCompanyId(id);
-            logger.info('Company switched', { companyId: id });
-        }
-    }, [companies]);
+    // ... Keeping Branch Logic ...
 
     // ===== إدارة العملات =====
     const currencies = settings.currency.currencies; // We can use derived state or setting state
@@ -687,7 +685,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             const text = await file.text();
             const data = JSON.parse(text);
             if (data.settings) setSettings(data.settings);
-            if (data.companies) setCompanies(data.companies);
+            // if (data.companies) setCompanies(data.companies); // COMPANIES MANAGED BY COMPANY CONTEXT
             return true;
         } catch (error) {
             logger.error('Failed to import data', error as Error);

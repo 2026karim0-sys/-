@@ -11,8 +11,8 @@ import { Customer } from '../types';
 // تحويل بيانات Supabase لنوع Customer
 const mapToCustomer = (data: Partner): Customer => ({
     id: data.id,
-    name: data.contact_person || data.name, // الاسم المسؤول
-    companyName: data.name, // اسم الشركة / المؤسسة
+    name: data.name || data.name_ar, // الاسم المسؤول
+    companyName: data.name || data.name_ar, // اسم الشركة / المؤسسة
     phone: data.phone || '',
     email: data.email || '',
     address: data.address || '',
@@ -83,27 +83,31 @@ export const customersService = {
     /**
      * إنشاء عميل جديد
      */
+    /**
+     * إنشاء عميل جديد
+     */
     async create(customer: Omit<Customer, 'id' | 'createdAt' | 'updatedAt' | 'isGeneral' | 'cashOnly'>): Promise<Customer | null> {
         try {
-            console.log('🚀 customersService.create() called with:', customer.name);
+            console.log('🚀 customersService.create() called with:', customer);
 
             const companyId = await companyService.getCompanyId();
             if (!companyId) {
                 console.error('❌ customersService.create: No company ID found!');
-                console.log('💡 Run companyService.diagnoseUserSetup() in console to debug');
                 return null;
             }
 
+            // Ensure name is not empty
+            const nameToUse = customer.companyName || customer.name || 'New Customer';
+
             const payload: Insert<'partners'> = {
                 company_id: companyId,
-                name: customer.companyName || customer.name, // اسم الشركة هو الأساس
-                contact_person: customer.name, // اسم الشخص المسؤول
+                name_ar: nameToUse,
                 phone: customer.phone,
                 email: customer.email,
                 address: customer.address,
                 type: 'customer',
                 current_balance: customer.balance || 0,
-                // notes: customer.notes,
+                tax_number: (customer as any).taxNumber || '', // Cast to any if type def misses it
                 is_active: customer.isActive !== false
             };
 
@@ -117,7 +121,11 @@ export const customersService = {
 
             if (error) {
                 console.error('❌ Supabase error creating customer:', error);
-                console.error('Error details:', JSON.stringify(error, null, 2));
+                return null;
+            }
+
+            if (!data) {
+                console.error('❌ Created customer but no data returned');
                 return null;
             }
 
@@ -135,8 +143,8 @@ export const customersService = {
     async update(id: string, updates: Partial<Customer>): Promise<Customer | null> {
         try {
             const updateData: Update<'partners'> = { updated_at: new Date().toISOString() };
-            if (updates.name !== undefined) updateData.contact_person = updates.name;
-            if (updates.companyName !== undefined) updateData.name = updates.companyName;
+            // if (updates.name !== undefined) updateData.contact_person = updates.name; // Removed
+            if (updates.companyName !== undefined) updateData.name_ar = updates.companyName;
             if (updates.phone !== undefined) updateData.phone = updates.phone;
             if (updates.email !== undefined) updateData.email = updates.email;
             if (updates.address !== undefined) updateData.address = updates.address;

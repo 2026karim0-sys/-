@@ -41,7 +41,7 @@ export interface User {
     id: string;
     companyId: string;
     name: string;
-    role: 'admin';  // مبسط: جميع المستخدمين مدراء مع جميع الصلاحيات
+    role: string;  // تم تحديثه ليدعم الأدوار الديناميكية
     avatar?: string;
     email?: string;
     phone?: string;

@@ -81,7 +81,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
                     currency: 'SAR',
                     account: 'مصاريف', // Should match chart of accounts
                     category: (added as any).category || (added as any).description || 'عام',
-                    status: 'paid' // From expense.status
+
                 });
 
                 showNotification('تم إضافة المصروف بنجاح');
@@ -156,3 +156,32 @@ export const useFinance = () => {
     }
     return context;
 };
+
+/**
+ * Safe version of useFinance that returns fallback values instead of throwing
+ * Use this in components that may render before providers are fully initialized
+ */
+export const useFinanceSafe = (): FinanceContextValue => {
+    const context = useContext(FinanceContext);
+    if (context === undefined) {
+        // Return safe fallback values
+        return {
+            transactions: [],
+            addTransaction: () => { },
+            expenses: [],
+            addExpense: async () => { },
+            deleteExpense: async () => { },
+            recurringExpenses: [],
+            addRecurringExpense: () => { },
+            deleteRecurringExpense: () => { },
+            expenseCategories: [],
+            addExpenseCategory: () => { },
+            deleteExpenseCategory: () => { },
+            financialSummary: '',
+            loading: true,
+            refreshData: async () => { }
+        };
+    }
+    return context;
+};
+

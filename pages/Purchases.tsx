@@ -14,6 +14,8 @@ import PurchaseReturnFormModal from '../components/Purchases/Returns/PurchaseRet
 import PurchaseReturnDetailModal from '../components/Purchases/Returns/PurchaseReturnDetailModal';
 import { Purchase, PurchaseReturn } from '../types';
 
+import LoadingScreen from '../components/Common/LoadingScreen';
+
 /**
  * Purchases Page - Orchestrator
  * المسؤول عن إدارة الحالة العامة لوحدة المشتريات وتنسيق المكونات الفرعية.
@@ -28,17 +30,9 @@ const Purchases: React.FC = () => {
     updatePurchase,
     deletePurchase,
     addSupplierPayment,
-    purchaseReturns = []
+    purchaseReturns = [],
+    loading // Get loading state from context
   } = usePurchases();
-
-  const handleEditPurchase = (purchase: Purchase) => {
-    setSelectedPurchase(purchase);
-    setIsFormOpen(true);
-  };
-
-  const handleDeletePurchase = (id: string) => {
-    deletePurchase(id);
-  };
 
   // State Management
   const [activeTab, setActiveTab] = useState<'all' | 'credit' | 'payments' | 'returns' | 'analytics'>('all');
@@ -53,10 +47,19 @@ const Purchases: React.FC = () => {
   const [isReturnDetailOpen, setIsReturnDetailOpen] = useState(false);
   const [selectedReturn, setSelectedReturn] = useState<PurchaseReturn | null>(null);
 
+  const handleEditPurchase = (purchase: Purchase) => {
+    setSelectedPurchase(purchase);
+    setIsFormOpen(true);
+  };
+
+  const handleDeletePurchase = (id: string) => {
+    deletePurchase(id);
+  };
+
   // Derived Data - Memoized for Performance
   const stats = useMemo(() => {
     const totalDebt = suppliers.reduce((sum, s) => sum + (s.balance || 0), 0);
-    const overdueCount = purchases.filter(p => p.paymentMethod === 'credit' && p.paymentStatus !== 'paid').length;
+    const overdueCount = purchases.filter(p => p.paymentMethod === 'credit' && (p.grandTotal - p.paidAmount) > 0).length;
     return {
       totalPurchases: purchases.reduce((sum, p) => sum + (p.grandTotal || 0), 0),
       totalDebt,
@@ -66,17 +69,17 @@ const Purchases: React.FC = () => {
   }, [purchases, suppliers]);
 
   const filteredPurchases = useMemo(() => {
-    const q = searchQuery.toLowerCase();
+    const q = (searchQuery || '').toLowerCase();
 
     if (activeTab === 'returns') {
       return purchaseReturns.filter(r =>
-        r.returnNumber.toLowerCase().includes(q) ||
-        r.supplierName.toLowerCase().includes(q)
+        (r.returnNumber || '').toLowerCase().includes(q) ||
+        (r.supplierName || '').toLowerCase().includes(q)
       );
     }
 
     let data = purchases.filter(p =>
-      p.invoiceNumber.toLowerCase().includes(q) ||
+      (p.invoiceNumber || '').toLowerCase().includes(q) ||
       (p.supplierName || '').toLowerCase().includes(q)
     );
     if (activeTab === 'credit') data = data.filter(p => p.paymentMethod === 'credit');
@@ -95,6 +98,7 @@ const Purchases: React.FC = () => {
   };
 
   if (activeTab === 'analytics') {
+    if (loading) return <LoadingScreen />;
     return (
       <div className="space-y-6 animate-in fade-in duration-500">
         <PurchaseToolbar
@@ -109,6 +113,10 @@ const Purchases: React.FC = () => {
         <PurchaseAnalysisEngine purchases={purchases} returns={purchaseReturns} />
       </div>
     );
+  }
+
+  if (loading) {
+    return <LoadingScreen />;
   }
 
   return (

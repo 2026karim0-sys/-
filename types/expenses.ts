@@ -10,7 +10,7 @@ export interface Expense {
     tax: number;
     total: number;
     paymentMethod: PaymentMethod;
-    status: 'paid' | 'pending';
+
     attachment?: string;
     // حقل العملة
     currency: string;

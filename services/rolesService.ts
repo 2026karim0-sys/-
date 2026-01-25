@@ -154,20 +154,11 @@ export const rolesService = {
      */
     async getUserCompanyRole(userId: string, companyId: string): Promise<UserCompanyRole | null> {
         try {
-            // First try to find profile by auth_user_id (V6 schema)
-            let profileId = userId;
-            const { data: profile } = await (supabase as any)
-                .from('profiles')
-                .select('id')
-                .eq('auth_user_id', userId)
-                .single();
-
-            if (profile) {
-                profileId = profile.id;
-            }
+            // Profile ID is same as User ID in new schema
+            const profileId = userId;
 
             const { data, error } = await (supabase as any)
-                .from('user_companies')
+                .from('user_company_roles')
                 .select(`
                     *,
                     role:roles(*)
@@ -188,20 +179,11 @@ export const rolesService = {
      */
     async getUserCompanies(userId: string): Promise<UserCompanyRole[]> {
         try {
-            // First try to find profile by auth_user_id (V6 schema)
-            let profileId = userId;
-            const { data: profile } = await (supabase as any)
-                .from('profiles')
-                .select('id')
-                .eq('auth_user_id', userId)
-                .single();
-
-            if (profile) {
-                profileId = profile.id;
-            }
+            // Profile ID is same as User ID in new schema
+            const profileId = userId;
 
             const { data, error } = await (supabase as any)
-                .from('user_companies')
+                .from('user_company_roles')
                 .select(`
                     *,
                     role:roles(*),
@@ -226,20 +208,11 @@ export const rolesService = {
         options: { isDefault?: boolean; isOwner?: boolean } = {}
     ): Promise<UserCompanyRole | null> {
         try {
-            // First try to find profile by auth_user_id (V6 schema)
-            let profileId = userId;
-            const { data: profile } = await (supabase as any)
-                .from('profiles')
-                .select('id')
-                .eq('auth_user_id', userId)
-                .single();
-
-            if (profile) {
-                profileId = profile.id;
-            }
+            // Profile ID is same as User ID in new schema
+            const profileId = userId;
 
             const { data, error } = await (supabase as any)
-                .from('user_companies')
+                .from('user_company_roles')
                 .insert({
                     user_id: profileId,
                     company_id: companyId,
@@ -272,20 +245,11 @@ export const rolesService = {
         updates: { role_id?: string; custom_permissions?: string[] }
     ): Promise<boolean> {
         try {
-            // First try to find profile by auth_user_id (V6 schema)
-            let profileId = userId;
-            const { data: profile } = await (supabase as any)
-                .from('profiles')
-                .select('id')
-                .eq('auth_user_id', userId)
-                .single();
-
-            if (profile) {
-                profileId = profile.id;
-            }
+            // Profile ID is same as User ID in new schema
+            const profileId = userId;
 
             const { error } = await (supabase as any)
-                .from('user_companies')
+                .from('user_company_roles')
                 .update({
                     ...updates,
                     appointed_at: new Date().toISOString() // updated_at doesn't exist on user_companies in schema, using appointed_at as closest proxy or just skipping
@@ -311,20 +275,11 @@ export const rolesService = {
      */
     async removeUserFromCompany(userId: string, companyId: string): Promise<boolean> {
         try {
-            // First try to find profile by auth_user_id (V6 schema)
-            let profileId = userId;
-            const { data: profile } = await (supabase as any)
-                .from('profiles')
-                .select('id')
-                .eq('auth_user_id', userId)
-                .single();
-
-            if (profile) {
-                profileId = profile.id;
-            }
+            // Profile ID is same as User ID in new schema
+            const profileId = userId;
 
             const { error } = await (supabase as any)
-                .from('user_companies')
+                .from('user_company_roles')
                 .delete()
                 .eq('user_id', profileId)
                 .eq('company_id', companyId);
@@ -385,20 +340,11 @@ export const rolesService = {
      */
     async getDefaultCompanyId(userId: string): Promise<string | null> {
         try {
-            // First try to find profile by auth_user_id (V6 schema)
-            let profileId = userId;
-            const { data: profile } = await (supabase as any)
-                .from('profiles')
-                .select('id')
-                .eq('auth_user_id', userId)
-                .single();
-
-            if (profile) {
-                profileId = profile.id;
-            }
+            // Profile ID is same as User ID in new schema
+            const profileId = userId;
 
             const { data, error } = await (supabase as any)
-                .from('user_companies')
+                .from('user_company_roles')
                 .select('company_id')
                 .eq('user_id', profileId)
                 .eq('is_default', true)
@@ -416,27 +362,18 @@ export const rolesService = {
      */
     async setDefaultCompany(userId: string, companyId: string): Promise<boolean> {
         try {
-            // First try to find profile by auth_user_id (V6 schema)
-            let profileId = userId;
-            const { data: profile } = await (supabase as any)
-                .from('profiles')
-                .select('id')
-                .eq('auth_user_id', userId)
-                .single();
-
-            if (profile) {
-                profileId = profile.id;
-            }
+            // Profile ID is same as User ID in new schema
+            const profileId = userId;
 
             // إلغاء الافتراضي السابق
             await (supabase as any)
-                .from('user_companies')
+                .from('user_company_roles')
                 .update({ is_default: false })
                 .eq('user_id', profileId);
 
             // تعيين الجديد
             const { error } = await (supabase as any)
-                .from('user_companies')
+                .from('user_company_roles')
                 .update({ is_default: true })
                 .eq('user_id', profileId)
                 .eq('company_id', companyId);

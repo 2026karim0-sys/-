@@ -2,16 +2,54 @@
  * Income Statement Component
  * قائمة الدخل (الأرباح والخسائر)
  * 
- * ✅ REFACTORED: Uses domain layer for calculations
+ * ✅ REFACTORED: Uses inline domain logic
  */
 
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useOrganization } from '../../context/OrganizationContext';
 import { AccountingService } from '../../services/accountingService';
-import { calculateIncomeStatement, IncomeStatementResult } from '../../src/domain/accounting/reportCalculations';
+// Removed invalid import from src/domain
 import Button from '../UI/Button';
 import { Printer, FileDown } from 'lucide-react';
+
+interface IncomeStatementResult {
+    totalRevenue: number;
+    totalExpenses: number;
+    netIncome: number;
+    revenues: any[];
+    expenses: any[];
+}
+
+const calculateIncomeStatement = (data: any[]): IncomeStatementResult => {
+    // Basic implementation based on account types
+    // Assuming account types: 4=Revenue, 5=Expense (or based on code starting with 4 or 5)
+
+    const revenues = data.filter(item =>
+        (item.account.account_type === 'revenue' || item.account.code.startsWith('4'))
+    ).map(item => ({
+        ...item,
+        balance: item.credit - item.debit
+    }));
+
+    const expenses = data.filter(item =>
+        (item.account.account_type === 'expense' || item.account.code.startsWith('5'))
+    ).map(item => ({
+        ...item,
+        balance: item.debit - item.credit
+    }));
+
+    const totalRevenue = revenues.reduce((sum, item) => sum + item.balance, 0);
+    const totalExpenses = expenses.reduce((sum, item) => sum + item.balance, 0);
+
+    return {
+        totalRevenue,
+        totalExpenses,
+        netIncome: totalRevenue - totalExpenses,
+        revenues,
+        expenses
+    };
+};
 
 const IncomeStatement: React.FC = () => {
     const { t } = useApp();
@@ -42,11 +80,11 @@ const IncomeStatement: React.FC = () => {
                     name: row.name,
                     account_type: row.account_type
                 },
-                debit: row.debit_balance,
-                credit: row.credit_balance
+                debit: row.debit_balance || 0,
+                credit: row.credit_balance || 0
             }));
 
-            // ✅ استخدام domain function للحسابات
+            // ✅ استخدام inline function للحسابات
             const incomeStatement = calculateIncomeStatement(mappedData);
             setReportData(incomeStatement);
 

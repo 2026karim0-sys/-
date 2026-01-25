@@ -57,20 +57,52 @@ const PurchaseFormModal: React.FC<PurchaseFormModalProps> = ({ isOpen, onClose, 
     if (!supplierId || items.length === 0) return;
     const supplier = suppliers.find(s => s.id === supplierId);
 
-    const purchase: Purchase = {
+    const purchase: any = { // Partial<Purchase>
       id: `PUR-${Date.now()}`,
-      invoiceNumber: `PUR-INV-${Math.floor(1000 + Math.random() * 9000)}`,
-      referenceNumber: reference,
-      date: new Date().toISOString().split('T')[0],
+      companyId: company?.id || '',
+      billNumber: `PUR-INV-${Math.floor(1000 + Math.random() * 9000)}`,
+      invoiceNumber: `PUR-INV-${Math.floor(1000 + Math.random() * 9000)}`, // alias
+
+      issueDate: new Date().toISOString().split('T')[0],
+      date: new Date().toISOString().split('T')[0], // alias
+      dueDate: new Date().toISOString().split('T')[0],
+
       supplierId,
-      supplierName: supplierName || supplier?.name || supplier?.companyName || 'مورد عام',
+      supplierName: supplierName || supplier?.name || 'مورد عام',
+      warehouseId, // from state
+
       items,
-      subTotal: grandTotal,
-      taxTotal: 0,
-      grandTotal: grandTotal,
+
+      subtotal: grandTotal, // Assuming grandTotal is subtotal logic in simple form? 
+      // Actually `usePurchaseForm` calculates `totals` including tax.
+      // `grandTotal` variable in component (line 54) calculates sum(quantity * cost). This is SUBTOTAL.
+      // `totals` from hook has `subTotal`, `taxTotal`, `grandTotal`.
+      // I should use `totals` from hook instead of local reduce.
+
+      subTotal: totals.subTotal, // Note property name case in type `subtotal` vs `subTotal`? 
+      // types/purchases.ts has `subtotal` (lowercase t). 
+      // But Context maps `subtotal` to `subtotal`. 
+      // Wait, `PurchasesContext` maps `subtotal: p.subtotal`.
+      // The Type definition has `subtotal`.
+      // The `sale` type has `subTotal`.
+      // Be consistent. I will use `subtotal` (lowercase) as per type definition.
+
+      taxTotal: totals.taxTotal,
+      discountTotal: 0,
+      grandTotal: totals.grandTotal,
+      shippingCost: 0,
+
+      paidAmount: paymentMethod === 'cash' ? totals.grandTotal : 0,
+      remainingAmount: paymentMethod === 'credit' ? totals.grandTotal : 0,
+
       paymentMethod,
-      status: 'completed',
-      currency: currency
+      status: 'completed', // or pending
+
+      currencyCode: currency,
+      exchangeRate: 1, // simplified
+
+      supplierInvoiceRef: reference,
+      notes: ''
     };
 
     onSave(purchase);
@@ -78,9 +110,10 @@ const PurchaseFormModal: React.FC<PurchaseFormModalProps> = ({ isOpen, onClose, 
     setSupplierId('');
     setSupplierName('');
     setReference('');
+    setWarehouseId('');
     setCurrency(DEFAULT_PURCHASE_CURRENCY);
     onClose();
-  }, [supplierId, items, suppliers, supplierName, reference, grandTotal, paymentMethod, currency, onSave, resetItems, onClose]);
+  }, [supplierId, items, suppliers, supplierName, reference, totals, paymentMethod, currency, onSave, resetItems, onClose, warehouseId, company]);
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="" size="full">

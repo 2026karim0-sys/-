@@ -1,6 +1,6 @@
 /**
  * Permissions Types - أنواع الصلاحيات والأدوار
- * نظام صلاحيات مبسط: مدير، محاسب، موظف
+ * نظام صلاحيات مبسط: مدير، محاسب، موظف، كاشير، مشاهد
  */
 
 import { UserRole } from './organization';
@@ -56,7 +56,7 @@ export const SYSTEM_ROLES = {
 
 // صلاحيات كل دور
 export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
-    // المدير - صلاحيات كاملة
+    // المدير النظام - صلاحيات كاملة
     admin: [
         { module: 'dashboard', actions: ['view'] },
         { module: 'sales', actions: ['view', 'create', 'edit', 'delete', 'export', 'approve', 'void'] },
@@ -72,6 +72,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
         { module: 'users', actions: ['view', 'create', 'edit', 'delete'] },
         { module: 'activity_log', actions: ['view', 'export'] }
     ],
+
+    // المدير - صلاحيات كاملة
     manager: [
         { module: 'dashboard', actions: ['view'] },
         { module: 'sales', actions: ['view', 'create', 'edit', 'delete', 'export', 'approve', 'void'] },
@@ -104,6 +106,26 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
         { module: 'activity_log', actions: ['view'] }
     ],
 
+    // الكاشير - صلاحيات نقطة البيع
+    cashier: [
+        { module: 'dashboard', actions: ['view'] },
+        { module: 'sales', actions: ['view', 'create'] },
+        { module: 'inventory', actions: ['view'] },
+        { module: 'customers', actions: ['view', 'create'] },
+        { module: 'vouchers', actions: ['view', 'create'] }
+    ],
+
+    // المشاهد - عرض فقط
+    viewer: [
+        { module: 'dashboard', actions: ['view'] },
+        { module: 'sales', actions: ['view'] },
+        { module: 'purchases', actions: ['view'] },
+        { module: 'inventory', actions: ['view'] },
+        { module: 'customers', actions: ['view'] },
+        { module: 'suppliers', actions: ['view'] },
+        { module: 'reports', actions: ['view'] }
+    ],
+
     // الموظف - صلاحيات أساسية
     employee: [
         { module: 'dashboard', actions: ['view'] },
@@ -119,6 +141,14 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
 // تعريفات الأدوار الكاملة
 export const ROLES: Role[] = [
     {
+        id: 'admin',
+        name: 'مدير النظام',
+        nameEn: 'Admin',
+        description: 'صلاحيات كاملة على جميع الوحدات',
+        level: 0,
+        permissions: DEFAULT_ROLE_PERMISSIONS.admin
+    },
+    {
         id: 'manager',
         name: 'مدير',
         nameEn: 'Manager',
@@ -133,6 +163,22 @@ export const ROLES: Role[] = [
         description: 'صلاحيات على الحسابات والتقارير المالية',
         level: 2,
         permissions: DEFAULT_ROLE_PERMISSIONS.accountant
+    },
+    {
+        id: 'cashier',
+        name: 'كاشير',
+        nameEn: 'Cashier',
+        description: 'صلاحيات نقطة البيع والعمليات اليومية',
+        level: 3,
+        permissions: DEFAULT_ROLE_PERMISSIONS.cashier
+    },
+    {
+        id: 'viewer',
+        name: 'مشاهد',
+        nameEn: 'Viewer',
+        description: 'عرض البيانات فقط بدون تعديل',
+        level: 4,
+        permissions: DEFAULT_ROLE_PERMISSIONS.viewer
     },
     {
         id: 'employee',

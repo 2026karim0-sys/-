@@ -1,246 +1,435 @@
+/**
+ * ItemFormModal - نموذج إضافة/تعديل صنف
+ * 
+ * الميزات:
+ * - رفع صورة المنتج
+ * - حقول بحث مع اقتراحات من القيم السابقة
+ * - فئات قابلة للبحث مع إمكانية الإضافة السريعة
+ * - التحقق من عدم تكرار اسم المنتج
+ * - التنقل بين الحقول بأزرار الاتجاهات
+ */
 
-import React, { useState, useEffect } from 'react';
+// v1.1 - Added MultiImageUpload support
+
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import Modal from '../Common/Modal';
 import Button from '../UI/Button';
-import { InventoryItem } from '../../types';
-import { Save, Package, Plus, Tag } from 'lucide-react';
+import { Save, Plus } from 'lucide-react';
 import { useInventory } from '../../context/InventoryContext';
+import { InventoryItem } from '../../types';
+
+// Sub-components
+import {
+    MultiImageUpload,
+    SearchableCategory,
+    SearchableInput,
+    PricingFields,
+    FormTextarea
+} from './ItemForm';
+
+// =============================================================================
+// Types
+// =============================================================================
 
 interface ItemFormModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onSave: (item: InventoryItem) => void;
+    onSave: (item: InventoryItem) => Promise<void>;
     initialData?: InventoryItem | null;
 }
 
-const ItemFormModal: React.FC<ItemFormModalProps> = ({ isOpen, onClose, onSave, initialData }) => {
-    const { categories, addCategory } = useInventory();
-    const [showNewCategory, setShowNewCategory] = useState(false);
+interface FormData {
+    name: string;
+    itemNumber: string;
+    sku: string;
+    item_number: string;
+    manufacturer: string;
+    category_id: string;
+    quantity: string;
+    minQuantity: string;
+    costPrice: string;
+    salePrice: string;
+    specifications: string;
+    size: string;
+    images: string[];  // Changed to array for multiple images
+    track_stock: boolean;
+}
+
+// =============================================================================
+// Constants
+// =============================================================================
+
+const DEFAULT_FORM: FormData = {
+    name: '',
+    itemNumber: '',
+    sku: '',
+    item_number: '',
+    manufacturer: '',
+    category_id: '',
+    quantity: '',
+    minQuantity: '',
+    costPrice: '',
+    salePrice: '',
+    specifications: '',
+    size: '',
+    images: [],  // Array for multiple images
+    track_stock: true,
+};
+
+// =============================================================================
+// Component
+// =============================================================================
+
+const ItemFormModal: React.FC<ItemFormModalProps> = ({
+    isOpen,
+    onClose,
+    onSave,
+    initialData
+}) => {
+    // Context
+    const { categories, addCategory, inventory } = useInventory();
+
+    // State
+    const [formData, setFormData] = useState<FormData>(DEFAULT_FORM);
+    const [nameError, setNameError] = useState('');
+    const [showAddCategory, setShowAddCategory] = useState(false);
     const [newCategoryName, setNewCategoryName] = useState('');
 
-    const defaultForm = {
-        name: '',
-        itemNumber: '',
-        sku: '',
-        category: categories[0] || 'عام',
-        quantity: 0,
-        minQuantity: 5,
-        costPrice: 0,
-        salePrice: 0,
-        unit: 'حبة',
-        manufacturer: '',
-        specifications: '',
-        image_url: '',
-        track_stock: true,
-        allow_negative_stock: false,
-        item_number: '',
-        manufacturer_code: '',
-        reorder_quantity: 0
+    // Refs for keyboard navigation
+    const inputRefs = useRef<(HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null)[]>([]);
+    let fieldIndex = 0;
+
+    // =========================================================================
+    // Computed Values - الاقتراحات من المنتجات السابقة
+    // =========================================================================
+
+    const suggestions = useMemo(() => {
+        const items = inventory || [];
+        return {
+            names: [...new Set(items.map(i => i.name).filter(Boolean))],
+            itemNumbers: [...new Set(items.map(i => (i as any).item_number).filter(Boolean))],
+            manufacturers: [...new Set(items.map(i => (i as any).manufacturer).filter(Boolean))],
+            sizes: [...new Set(items.map(i => (i as any).size).filter(Boolean))],
+        };
+    }, [inventory]);
+
+    // =========================================================================
+    // Helpers
+    // =========================================================================
+
+    const generateNextSKU = useCallback(() => {
+        const nextNumber = (inventory?.length || 0) + 1;
+        return `SKU-${String(nextNumber).padStart(3, '0')}`;
+    }, [inventory]);
+
+    const updateField = (field: keyof FormData, value: string | boolean) => {
+        setFormData(prev => ({ ...prev, [field]: value }));
+
+        // Clear name error when typing
+        if (field === 'name') {
+            setNameError('');
+        }
     };
 
-    const [formData, setFormData] = useState(defaultForm);
+    const validateName = (name: string): boolean => {
+        if (!name.trim()) return true; // Empty is handled by submit button
+
+        const existingNames = (inventory || []).map(i => (i.name || '').toLowerCase());
+        const isDuplicate = existingNames.includes(name.toLowerCase().trim());
+
+        // Allow same name if editing the same product
+        if (initialData && (initialData.name || '').toLowerCase() === name.toLowerCase().trim()) {
+            return true;
+        }
+
+        if (isDuplicate) {
+            setNameError('هذا الاسم موجود مسبقاً');
+            return false;
+        }
+
+        return true;
+    };
+
+    // =========================================================================
+    // Keyboard Navigation
+    // =========================================================================
+
+    const handleKeyDown = (e: React.KeyboardEvent, currentIndex: number) => {
+        if (e.key === 'ArrowDown' || e.key === 'Enter') {
+            e.preventDefault();
+            const nextIndex = currentIndex + 1;
+            inputRefs.current[nextIndex]?.focus();
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            const prevIndex = currentIndex - 1;
+            if (prevIndex >= 0) {
+                inputRefs.current[prevIndex]?.focus();
+            }
+        }
+    };
+
+    // =========================================================================
+    // Effects
+    // =========================================================================
 
     useEffect(() => {
+        if (!isOpen) return;
+
+        setNameError('');
+
         if (initialData) {
             setFormData({
-                name: initialData.name,
-                itemNumber: initialData.itemNumber || '',
+                name: initialData.name || '',
+                itemNumber: initialData.sku || '',
                 sku: initialData.sku || '',
-                category: initialData.category || 'عام',
-                quantity: initialData.quantity || 0,
-                minQuantity: initialData.minQuantity || 0,
-                costPrice: initialData.costPrice || 0,
-                salePrice: initialData.salePrice || 0,
-                unit: initialData.unit || 'حبة',
-                manufacturer: initialData.manufacturer || '',
-                specifications: initialData.specifications || '',
-                image_url: initialData.image_url || '',
-                track_stock: initialData.track_stock ?? true,
-                allow_negative_stock: initialData.allow_negative_stock ?? false,
-                item_number: initialData.item_number || '',
-                manufacturer_code: initialData.manufacturer_code || '',
-                reorder_quantity: initialData.reorder_quantity || 0,
+                item_number: (initialData as any).item_number || '',
+                manufacturer: (initialData as any).manufacturer || '',
+                category_id: initialData.category_id || '',
+                quantity: initialData.quantity?.toString() || '',
+                minQuantity: initialData.min_quantity?.toString() || '',
+                costPrice: initialData.cost_price?.toString() || '',
+                salePrice: initialData.sale_price?.toString() || '',
+                specifications: initialData.description || '',
+                size: (initialData as any).size || '',
+                images: initialData.image_url ? [initialData.image_url] : ((initialData as any).images || []),
+                track_stock: initialData.track_inventory ?? true,
             });
         } else {
-            setFormData(defaultForm);
+            const autoSKU = generateNextSKU();
+            setFormData({ ...DEFAULT_FORM, sku: autoSKU, itemNumber: autoSKU });
         }
-    }, [initialData, isOpen]);
+    }, [initialData, isOpen, generateNextSKU]);
 
-    const handleSubmit = () => {
-        // تحويل أسماء الحقول لتتطابق مع أعمدة Supabase
-        const productData = {
-            name: formData.name,
-            sku: formData.itemNumber || formData.sku,
-            category: formData.category,
-            quantity: formData.quantity,
-            min_quantity: formData.minQuantity,
-            cost: formData.costPrice,  // عمود cost في Supabase
-            price: formData.salePrice, // عمود price في Supabase
-            unit: formData.unit,
-            description: formData.specifications,
-            image_url: formData.image_url,
-            track_stock: formData.track_stock,
-            allow_negative_stock: formData.allow_negative_stock,
-            item_number: formData.item_number,
-            manufacturer_code: formData.manufacturer_code,
-            reorder_quantity: formData.reorder_quantity,
-        };
-        onSave(productData as any);
-        onClose();
+    // =========================================================================
+    // Handlers
+    // =========================================================================
+
+    const handleImagesChange = (newImages: string[]) => {
+        setFormData(prev => ({ ...prev, images: newImages }));
     };
 
+    const handleAddCategory = async (name: string) => {
+        return await addCategory(name);
+    };
+
+    const handleQuickAddCategory = async () => {
+        if (!newCategoryName.trim()) return;
+        const newCat = await addCategory(newCategoryName.trim());
+        if (newCat) {
+            updateField('category_id', newCat.id);
+            setNewCategoryName('');
+            setShowAddCategory(false);
+        }
+    };
+
+    const handleSubmit = async () => {
+        // Validate name
+        if (!validateName(formData.name)) {
+            return;
+        }
+
+        const descriptionParts = [
+            formData.specifications,
+            formData.manufacturer ? `Manufacturer: ${formData.manufacturer}` : '',
+            formData.size ? `Size: ${formData.size}` : '',
+            formData.item_number ? `Item No: ${formData.item_number}` : ''
+        ].filter(Boolean).join('\n');
+
+        const productData = {
+            name_ar: formData.name,
+            name_en: formData.name, // Optional, but good to have
+            sku: formData.itemNumber || formData.sku,
+            // item_number, manufacturer, size replaced by description
+            category_id: formData.category_id,
+            cost_price: parseFloat(formData.costPrice) || 0,
+            sale_price: parseFloat(formData.salePrice) || 0,
+            description: descriptionParts,
+            image_url: formData.images[0] || '',
+            // images: removed
+            track_inventory: formData.track_stock,
+            is_active: true,
+            min_quantity: parseFloat(formData.minQuantity) || 0,
+        };
+
+        // Pass to parent and wait (parent handles closing)
+        await onSave(productData as any);
+        // We don't close here anymore, parent does it on success
+    };
+
+    // =========================================================================
+    // Render
+    // =========================================================================
+
     return (
-        <Modal isOpen={isOpen} onClose={onClose} title={initialData ? "تعديل بيانات الصنف" : "إضافة صنف جديد بالمخزون"} size="lg">
+        <Modal
+            isOpen={isOpen}
+            onClose={onClose}
+            title={initialData ? "تعديل بيانات الصنف" : "إضافة صنف جديد"}
+            size="lg"
+        >
             <div className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                        <label className="text-[9px] font-black text-gray-400 uppercase">اسم الصنف</label>
-                        <input
-                            type="text"
-                            className="w-full p-3 rounded-xl border border-gray-100 dark:border-gray-800 dark:bg-gray-800 dark:text-white font-bold text-xs"
-                            value={formData.name}
-                            onChange={e => setFormData({ ...formData, name: e.target.value })}
-                        />
-                    </div>
-                    <div className="space-y-1.5">
-                        <label className="text-[9px] font-black text-gray-400 uppercase">رقم الصنف (SKU)</label>
-                        <input
-                            type="text"
-                            className="w-full p-3 rounded-xl border border-gray-100 dark:border-gray-800 dark:bg-gray-800 dark:text-white font-bold text-xs"
-                            value={formData.itemNumber}
-                            onChange={e => setFormData({ ...formData, itemNumber: e.target.value, sku: e.target.value })}
-                        />
-                    </div>
 
-                    {/* New Fields: Item No and Mfr Code */}
-                    <div className="space-y-1.5">
-                        <label className="text-[9px] font-black text-gray-400 uppercase">رقم الصنف (Item No)</label>
-                        <input
-                            type="text"
-                            className="w-full p-3 rounded-xl border border-gray-100 dark:border-gray-800 dark:bg-gray-800 dark:text-white font-bold text-xs"
-                            value={formData.item_number}
-                            onChange={e => setFormData({ ...formData, item_number: e.target.value })}
-                            placeholder="مثال: 100-200"
-                        />
-                    </div>
-                    <div className="space-y-1.5">
-                        <label className="text-[9px] font-black text-gray-400 uppercase">كود المصنع (Mfr Code)</label>
-                        <input
-                            type="text"
-                            className="w-full p-3 rounded-xl border border-gray-100 dark:border-gray-800 dark:bg-gray-800 dark:text-white font-bold text-xs"
-                            value={formData.manufacturer_code}
-                            onChange={e => setFormData({ ...formData, manufacturer_code: e.target.value })}
-                            placeholder="مثال: MC-999"
-                        />
-                    </div>
-                    {/* End New Fields */}
+                {/* ===== Header: صور المنتج + زر إضافة نوع ===== */}
+                <div className="flex items-start justify-between gap-4">
+                    <MultiImageUpload
+                        images={formData.images}
+                        onImagesChange={handleImagesChange}
+                    />
 
-                    <div className="space-y-1.5">
-                        <div className="flex items-center justify-between">
-                            <label className="text-[9px] font-black text-gray-400 uppercase">نوع الصنف</label>
-                            <button
-                                type="button"
-                                onClick={() => setShowNewCategory(!showNewCategory)}
-                                className="flex items-center gap-1 text-[9px] font-bold text-primary hover:text-primary/80 transition-colors"
-                            >
-                                <Plus size={12} />
-                                إضافة نوع جديد
-                            </button>
-                        </div>
-
-                        {showNewCategory ? (
+                    {/* زر إضافة نوع جديد */}
+                    <div className="flex-1">
+                        {showAddCategory ? (
                             <div className="flex gap-2">
-                                <div className="relative flex-1">
-                                    <Tag className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
-                                    <input
-                                        type="text"
-                                        placeholder="اسم النوع الجديد (مثال: فحمات بريك، دينمو، زيوت...)"
-                                        className="w-full p-3 pl-9 rounded-xl border border-primary/30 bg-primary/5 dark:bg-primary/10 dark:text-white font-bold text-xs focus:border-primary outline-none"
-                                        value={newCategoryName}
-                                        onChange={e => setNewCategoryName(e.target.value)}
-                                        autoFocus
-                                    />
-                                </div>
+                                <input
+                                    type="text"
+                                    placeholder="اسم النوع الجديد"
+                                    className="flex-1 p-3 rounded-xl border border-primary/30 bg-primary/5 dark:bg-primary/10 dark:text-white font-bold text-xs focus:border-primary outline-none"
+                                    value={newCategoryName}
+                                    onChange={e => setNewCategoryName(e.target.value)}
+                                    autoFocus
+                                    onKeyDown={e => {
+                                        if (e.key === 'Enter') handleQuickAddCategory();
+                                        if (e.key === 'Escape') setShowAddCategory(false);
+                                    }}
+                                />
                                 <button
                                     type="button"
-                                    onClick={() => {
-                                        if (newCategoryName.trim()) {
-                                            addCategory(newCategoryName.trim());
-                                            setFormData({ ...formData, category: newCategoryName.trim() });
-                                            setNewCategoryName('');
-                                            setShowNewCategory(false);
-                                        }
-                                    }}
+                                    onClick={handleQuickAddCategory}
                                     disabled={!newCategoryName.trim()}
-                                    className="px-4 py-3 bg-primary text-white rounded-xl font-bold text-xs hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                    className="px-4 py-3 bg-primary text-white rounded-xl font-bold text-xs hover:bg-primary/90 disabled:opacity-50 transition-colors"
                                 >
                                     حفظ
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => {
-                                        setShowNewCategory(false);
-                                        setNewCategoryName('');
-                                    }}
-                                    className="px-3 py-3 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-xl font-bold text-xs hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                                    onClick={() => setShowAddCategory(false)}
+                                    className="px-3 py-3 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-xl font-bold text-xs"
                                 >
                                     ✕
                                 </button>
                             </div>
                         ) : (
-                            <select
-                                className="w-full p-3 rounded-xl border border-gray-100 dark:border-gray-800 dark:bg-gray-800 dark:text-white font-bold text-xs"
-                                value={formData.category}
-                                onChange={e => setFormData({ ...formData, category: e.target.value })}
+                            <button
+                                type="button"
+                                onClick={() => setShowAddCategory(true)}
+                                className="flex items-center gap-2 px-4 py-3 bg-primary/10 hover:bg-primary/20 text-primary rounded-xl font-bold text-xs transition-colors"
                             >
-                                {categories.length === 0 && <option value="">-- اختر أو أضف نوع جديد --</option>}
-                                {categories.map(c => <option key={c} value={c}>{c}</option>)}
-                            </select>
+                                <Plus size={16} />
+                                إضافة نوع جديد
+                            </button>
                         )}
                     </div>
-                    <div className="space-y-1.5">
-                        <label className="text-[9px] font-black text-gray-400 uppercase">المصنع / الماركة</label>
-                        <input
-                            type="text"
-                            className="w-full p-3 rounded-xl border border-gray-100 dark:border-gray-800 dark:bg-gray-800 dark:text-white font-bold text-xs"
-                            value={formData.manufacturer}
-                            onChange={e => setFormData({ ...formData, manufacturer: e.target.value })}
-                        />
-                    </div>
                 </div>
 
-                <div className="p-4 bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <div className="space-y-1.5">
-                        <label className="text-[9px] font-black text-slate-400 uppercase">الكمية الافتتاحية</label>
-                        <input type="number" className="w-full p-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-center font-black"
-                            value={formData.quantity}
-                            onChange={e => setFormData({ ...formData, quantity: parseFloat(e.target.value) || 0 })}
-                        />
-                    </div>
-                    <div className="space-y-1.5">
-                        <label className="text-[9px] font-black text-slate-400 uppercase">سعر التكلفة</label>
-                        <input type="number" className="w-full p-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-center font-black text-rose-600"
-                            value={formData.costPrice}
-                            onChange={e => setFormData({ ...formData, costPrice: parseFloat(e.target.value) || 0 })}
-                        />
-                    </div>
-                    <div className="space-y-1.5">
-                        <label className="text-[9px] font-black text-slate-400 uppercase">سعر البيع</label>
-                        <input type="number" className="w-full p-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-center font-black text-emerald-600"
-                            value={formData.salePrice}
-                            onChange={e => setFormData({ ...formData, salePrice: parseFloat(e.target.value) || 0 })}
-                        />
-                    </div>
-                    <div className="space-y-1.5">
-                        <label className="text-[9px] font-black text-slate-400 uppercase">حد الطلب الآمن</label>
-                        <input type="number" className="w-full p-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-center font-black"
-                            value={formData.minQuantity}
-                            onChange={e => setFormData({ ...formData, minQuantity: parseFloat(e.target.value) || 0 })}
-                        />
-                    </div>
+                {/* ===== الحقول الأساسية ===== */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+                    {/* اسم الصنف - مع التحقق من التكرار */}
+                    <SearchableInput
+                        label="اسم الصنف"
+                        value={formData.name}
+                        suggestions={suggestions.names as string[]}
+                        onChange={v => {
+                            updateField('name', v);
+                            validateName(v);
+                        }}
+                        inputRef={el => { inputRefs.current[fieldIndex] = el; }}
+                        onKeyDown={e => handleKeyDown(e, fieldIndex++)}
+                        autoFocus
+                        error={nameError}
+                    />
+
+                    {/* رقم الصنف SKU */}
+                    <SearchableInput
+                        label="رقم الصنف (SKU)"
+                        value={formData.itemNumber}
+                        suggestions={[]}
+                        onChange={v => { updateField('itemNumber', v); updateField('sku', v); }}
+                        inputRef={el => { inputRefs.current[fieldIndex] = el; }}
+                        onKeyDown={e => handleKeyDown(e, fieldIndex++)}
+                        placeholder="سيتم التوليد تلقائياً"
+                        isAutoGenerated
+                    />
+
+                    {/* رقم الصنف Item No */}
+                    <SearchableInput
+                        label="رقم الصنف (Item No)"
+                        value={formData.item_number}
+                        suggestions={suggestions.itemNumbers}
+                        onChange={v => updateField('item_number', v)}
+                        inputRef={el => { inputRefs.current[fieldIndex] = el; }}
+                        onKeyDown={e => handleKeyDown(e, fieldIndex++)}
+                        placeholder="مثال: 100-200"
+                    />
+
+                    {/* الماركة */}
+                    <SearchableInput
+                        label="الشركة الصانعة / الماركة"
+                        value={formData.manufacturer}
+                        suggestions={suggestions.manufacturers}
+                        onChange={v => updateField('manufacturer', v)}
+                        inputRef={el => { inputRefs.current[fieldIndex] = el; }}
+                        onKeyDown={e => handleKeyDown(e, fieldIndex++)}
+                        placeholder="مثال: Toyota, Samsung"
+                    />
+
+                    {/* الفئة - قابلة للبحث */}
+                    <SearchableCategory
+                        categoryId={formData.category_id}
+                        categories={categories as any}
+                        onCategoryChange={v => updateField('category_id', v)}
+                        onAddCategory={handleAddCategory}
+                        inputRef={el => { inputRefs.current[fieldIndex] = el; }}
+                        onKeyDown={e => handleKeyDown(e, fieldIndex++)}
+                    />
+
+                    {/* المقاس */}
+                    <SearchableInput
+                        label="المقاس"
+                        value={formData.size}
+                        suggestions={suggestions.sizes}
+                        onChange={v => updateField('size', v)}
+                        inputRef={el => { inputRefs.current[fieldIndex] = el; }}
+                        onKeyDown={e => handleKeyDown(e, fieldIndex++)}
+                        placeholder="مثال: XL, 42, 250ml"
+                    />
                 </div>
 
-                <Button fullWidth variant="primary" icon={<Save size={18} />} onClick={handleSubmit} disabled={!formData.name}>
+                {/* ===== المواصفات ===== */}
+                <FormTextarea
+                    label="المواصفات"
+                    value={formData.specifications}
+                    onChange={v => updateField('specifications', v)}
+                    inputRef={el => { inputRefs.current[fieldIndex] = el; }}
+                    onKeyDown={e => {
+                        if (e.ctrlKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                            handleKeyDown(e, fieldIndex);
+                        }
+                        fieldIndex++;
+                    }}
+                    placeholder="أدخل مواصفات المنتج التفصيلية..."
+                />
+
+                {/* ===== الأسعار والكميات ===== */}
+                <PricingFields
+                    quantity={formData.quantity}
+                    costPrice={formData.costPrice}
+                    salePrice={formData.salePrice}
+                    minQuantity={formData.minQuantity}
+                    inputRefs={inputRefs}
+                    startIndex={fieldIndex}
+                    onChange={(field, value) => updateField(field as keyof FormData, value)}
+                    onKeyDown={handleKeyDown}
+                />
+
+                {/* ===== زر الحفظ ===== */}
+                <Button
+                    fullWidth
+                    variant="primary"
+                    icon={<Save size={18} />}
+                    onClick={handleSubmit}
+                    disabled={!formData.name || !!nameError}
+                >
                     حفظ بيانات الصنف
                 </Button>
             </div>

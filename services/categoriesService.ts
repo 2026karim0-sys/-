@@ -10,10 +10,8 @@ export interface ProductCategory {
     company_id: string;
     parent_id?: string;
     name: string;
-    name_en?: string;
-    code?: string;
     description?: string;
-    level: number;
+    level?: number; // Optional in interface, mapped or ignored
     is_active: boolean;
     created_at: string;
 }
@@ -25,7 +23,7 @@ export const categoriesService = {
     async getAll(companyId: string): Promise<ProductCategory[]> {
         try {
             const { data, error } = await (supabase as any)
-                .from('product_categories')
+                .from('categories')
                 .select('*')
                 .eq('company_id', companyId)
                 .eq('is_active', true)
@@ -45,7 +43,7 @@ export const categoriesService = {
     async getRootCategories(companyId: string): Promise<ProductCategory[]> {
         try {
             const { data, error } = await (supabase as any)
-                .from('product_categories')
+                .from('categories')
                 .select('*')
                 .eq('company_id', companyId)
                 .is('parent_id', null)
@@ -66,7 +64,7 @@ export const categoriesService = {
     async getSubCategories(companyId: string, parentId: string): Promise<ProductCategory[]> {
         try {
             const { data, error } = await (supabase as any)
-                .from('product_categories')
+                .from('categories')
                 .select('*')
                 .eq('company_id', companyId)
                 .eq('parent_id', parentId)
@@ -90,11 +88,12 @@ export const categoriesService = {
     ): Promise<ProductCategory | null> {
         try {
             const { data, error } = await (supabase as any)
-                .from('product_categories')
+                .from('categories')
                 .insert({
-                    ...category,
                     company_id: companyId,
-                    level: category.parent_id ? 2 : 1,
+                    name: category.name,
+                    parent_id: category.parent_id,
+                    description: category.description,
                     is_active: true
                 })
                 .select()
@@ -115,7 +114,7 @@ export const categoriesService = {
     async update(id: string, updates: Partial<ProductCategory>): Promise<ProductCategory | null> {
         try {
             const { data, error } = await (supabase as any)
-                .from('product_categories')
+                .from('categories')
                 .update(updates)
                 .eq('id', id)
                 .select()
@@ -136,7 +135,7 @@ export const categoriesService = {
     async delete(id: string): Promise<boolean> {
         try {
             const { error } = await (supabase as any)
-                .from('product_categories')
+                .from('categories')
                 .update({ is_active: false })
                 .eq('id', id);
 
@@ -155,7 +154,7 @@ export const categoriesService = {
     async getCategoryNames(companyId: string): Promise<string[]> {
         try {
             const { data, error } = await (supabase as any)
-                .from('product_categories')
+                .from('categories')
                 .select('name')
                 .eq('company_id', companyId)
                 .eq('is_active', true)

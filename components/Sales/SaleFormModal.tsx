@@ -18,7 +18,7 @@ import { useSaleForm } from '../../hooks/useSaleForm';
 import { useCurrency, DEFAULT_SALE_CURRENCY } from '../../hooks/useCurrency';
 import SaleFormHeader from './Form/SaleFormHeader';
 import ItemSelectorModal from './ItemSelectorModal';
-import { Sale } from '../../types';
+import { Sale } from '../../types/sales';
 import {
   InvoiceHeader,
   CurrencySelector,
@@ -37,7 +37,7 @@ const SaleFormModal: React.FC<SaleFormModalProps> = ({ isOpen, onClose, onSave }
   const { settings } = useApp();
   const { settings: fullSettings } = useSettings();
   const { customers } = useSales();
-  const { items, totals, addItem, updateItem, removeItem, resetForm } = useSaleForm(0);
+  const { items, totals, addItem, updateItem, removeItem, resetForm } = useSaleForm(15);
   const {
     activeCurrencies,
     calculateSaleAmount,
@@ -122,21 +122,31 @@ const SaleFormModal: React.FC<SaleFormModalProps> = ({ isOpen, onClose, onSave }
     if (items.length === 0) return;
     const customer = customers.find(c => c.id === customerId);
 
-    const sale: Sale = {
+    const sale: any = {
       id: `SALE-${Date.now()}`,
+      companyId: company?.id || '',
       invoiceNumber: `INV-${Math.floor(100000 + Math.random() * 900000)}`,
+      billNumber: `INV-${Math.floor(100000 + Math.random() * 900000)}`,
+      invoiceType: 'standard',
       date: new Date().toISOString().split('T')[0],
+      issueDate: new Date().toISOString().split('T')[0],
+      dueDate: new Date().toISOString().split('T')[0],
       customerId: customerId || 'general-customer',
       customerName: customer?.companyName || customer?.name || 'زبون عام',
       items,
+
       subTotal: totals.subTotal,
-      taxTotal: 0,
-      discount: 0,
-      grandTotal: convertedTotals.displayAmount,
+      taxTotal: totals.taxTotal,
+      discountTotal: 0,
+      grandTotal: totals.grandTotal, // SAR
+      paidAmount: paymentMethod === 'cash' ? totals.grandTotal : 0,
+
       paymentMethod,
-      status: paymentMethod === 'credit' ? 'pending' : 'paid',
-      saleCurrency: saleCurrency,
-      exchangeRateUsed: convertedTotals.exchangeRate,
+      status: paymentMethod === 'credit' ? 'pending' : 'completed',
+
+      currencyCode: 'SAR',
+      exchangeRate: 1,
+
       baseGrandTotal: totals.subTotal
     };
 
@@ -145,7 +155,7 @@ const SaleFormModal: React.FC<SaleFormModalProps> = ({ isOpen, onClose, onSave }
     setCustomerId('');
     setSaleCurrency(DEFAULT_SALE_CURRENCY);
     onClose();
-  }, [items, customers, customerId, totals, convertedTotals, paymentMethod, saleCurrency, onSave, resetForm, onClose]);
+  }, [items, customers, customerId, totals, paymentMethod, onSave, resetForm, onClose, company]);
 
   const handlePriceChange = useCallback((itemId: string, priceInSaleCurrency: number) => {
     const priceInSAR = saleCurrency === BASE_CURRENCY ? priceInSaleCurrency : priceInSaleCurrency / currentRate;
@@ -201,7 +211,7 @@ const SaleFormModal: React.FC<SaleFormModalProps> = ({ isOpen, onClose, onSave }
       <ItemSelectorModal
         isOpen={isItemSelectorOpen}
         onClose={() => setIsItemSelectorOpen(false)}
-        onSelect={(item) => addItem(item)}
+        onSelect={(item) => addItem(item as any)}
       />
     </Modal>
   );

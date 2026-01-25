@@ -10,7 +10,7 @@ import { Warehouse } from '../../types';
 interface WarehouseManagerModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (warehouse: any) => void; // Changed to any to allow Supabase format
+  onSave: (warehouse: Partial<Warehouse>) => void;
 }
 
 const WarehouseManagerModal: React.FC<WarehouseManagerModalProps> = ({ isOpen, onClose, onSave }) => {
@@ -31,14 +31,14 @@ const WarehouseManagerModal: React.FC<WarehouseManagerModalProps> = ({ isOpen, o
   const handleSubmit = () => {
     if (!formData.name) return;
 
-    // إرسال البيانات بتنسيق Supabase branches
+    // إرسال البيانات بتنسيق Supabase warehouses
     const warehouseData = {
       name: formData.name,
-      address: formData.address,
-      phone: formData.phone,
+      location: formData.address, // UI uses address label, DB uses location
+      contact_number: formData.phone, // UI uses phone label, DB uses contact_number
+      manager: '', // Optional or add field later
       is_main: formData.is_main,
       is_active: formData.is_active,
-      is_warehouse: true // تأكيد أنه مستودع
     };
 
     onSave(warehouseData);

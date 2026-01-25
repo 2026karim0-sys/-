@@ -21,7 +21,7 @@ import InventoryAnalysisEngine from '../components/Inventory/Analytics/Inventory
 const Inventory: React.FC = () => {
   const { showNotification } = useApp();
   const {
-    products, warehouses, transfers, audits,
+    inventory, warehouses, transfers, audits,
     addProduct, updateProduct, deleteProduct, addAudit, addWarehouse, addTransfer
   } = useInventory();
 
@@ -46,11 +46,11 @@ const Inventory: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
 
   const itemStats = useMemo(() => ({
-    totalItems: products.length,
-    totalQty: products.reduce((s, i) => s + (i.quantity || 0), 0),
-    totalValue: products.reduce((s, i) => s + ((i.quantity || 0) * (i.cost || 0)), 0),
-    lowStock: products.filter(i => (i.quantity || 0) <= (i.min_quantity || 0)).length
-  }), [products]);
+    totalItems: inventory.length,
+    totalQty: inventory.reduce((s, i) => s + (i.quantity || 0), 0),
+    totalValue: inventory.reduce((s, i) => s + ((i.quantity || 0) * (i.cost_price || 0)), 0),
+    lowStock: inventory.filter(i => (i.quantity || 0) <= (i.min_quantity || 0)).length
+  }), [inventory]);
 
   const auditStats = useMemo(() => ({
     totalSessions: audits.length,
@@ -61,26 +61,29 @@ const Inventory: React.FC = () => {
   const filteredData = useMemo(() => {
     const q = searchQuery.toLowerCase();
     switch (activeTab) {
-      case 'items': return products.filter(i => i.name?.toLowerCase().includes(q) || i.sku?.toLowerCase().includes(q));
+      case 'items': return inventory.filter(i => i.name?.toLowerCase().includes(q) || i.sku?.toLowerCase().includes(q));
       case 'warehouses': return warehouses.filter(w => w.name.toLowerCase().includes(q));
       case 'transfers': return transfers.filter(t => t.itemName.toLowerCase().includes(q));
       case 'audit': return audits.filter(a => a.warehouseName.toLowerCase().includes(q));
       default: return [];
     }
-  }, [activeTab, products, warehouses, transfers, audits, searchQuery]);
+  }, [activeTab, inventory, warehouses, transfers, audits, searchQuery]);
 
   const columnsMap = {
     items: [
-      { key: 'name', label: 'اسم الصنف', width: 220 },
-      { key: 'sku', label: 'رقم الصنف', width: 140 },
-      { key: 'quantity', label: 'الكمية الكلية', type: 'number' as const, width: 100 },
-      { key: 'category', label: 'الفئة', width: 120 },
+      { key: 'name', label: 'اسم المنتج', width: 200 },
+      { key: 'itemNumber', label: 'رقم المنتج', width: 140 },
+      { key: 'manufacturer', label: 'الشركة الصانعة', width: 140 },
+      { key: 'costPrice', label: 'سعر الشراء', type: 'number' as const, width: 110, render: (row: InventoryItem) => <span className="text-slate-500">{row.costPrice?.toLocaleString()}</span> },
+      { key: 'salePrice', label: 'سعر البيع', type: 'number' as const, width: 110, render: (row: InventoryItem) => <span className="font-bold text-emerald-600">{row.salePrice?.toLocaleString()}</span> },
+      { key: 'size', label: 'المقاس', width: 100 },
+      { key: 'specifications', label: 'المواصفات', width: 200, render: (row: InventoryItem) => <span className="text-[10px] text-slate-500 truncate block max-w-[200px]" title={row.specifications}>{row.specifications}</span> },
       {
-        key: 'actions', label: 'إدارة', width: 120, render: (row: InventoryItem) => (
+        key: 'actions', label: 'الاجراءات', width: 100, render: (row: InventoryItem) => (
           <div className="flex gap-1">
-            <button onClick={() => { setSelectedItem(row); setIsDetailOpen(true) }} className="p-1.5 text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"><Eye size={12} /></button>
-            <button onClick={() => { setEditingItem(row); setIsItemFormOpen(true); }} className="p-1.5 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors"><Edit size={12} /></button>
-            <button onClick={() => handleDeleteItem(row.id)} className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-colors"><Trash2 size={12} /></button>
+            <button onClick={() => { setSelectedItem(row); setIsDetailOpen(true) }} className="p-1.5 text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors" title="عرض"><Eye size={12} /></button>
+            <button onClick={() => { setEditingItem(row); setIsItemFormOpen(true); }} className="p-1.5 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors" title="تعديل"><Edit size={12} /></button>
+            <button onClick={() => handleDeleteItem(row.id)} className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-colors" title="حذف"><Trash2 size={12} /></button>
           </div>
         )
       }
@@ -169,7 +172,7 @@ const Inventory: React.FC = () => {
 
 
       {activeTab === 'analytics' ? (
-        <InventoryAnalysisEngine inventory={products} warehouses={warehouses} />
+        <InventoryAnalysisEngine inventory={inventory} warehouses={warehouses} />
       ) : (
         <div className="h-[calc(100vh-340px)] min-h-[500px]">
           <DataGrid
@@ -185,7 +188,21 @@ const Inventory: React.FC = () => {
       <ItemFormModal
         isOpen={isItemFormOpen}
         onClose={() => setIsItemFormOpen(false)}
-        onSave={async (item) => { await addProduct(item); showNotification('تم إضافة الصنف للمخزون'); }}
+        onSave={async (item) => {
+          try {
+            console.log('📝 Saving product:', item);
+            const result = await addProduct(item);
+            if (!result) {
+              console.error('❌ Failed to add product (addProduct returned null)');
+              // Ideally keep modal open if failed, but for now we log it.
+              // We should probably pass a success callback instead of closing immediately inside child.
+            } else {
+              setIsItemFormOpen(false);
+            }
+          } catch (e) {
+            console.error('❌ Exception in onSave:', e);
+          }
+        }}
       />
       <ItemDetailModal isOpen={isDetailOpen} onClose={() => setIsDetailOpen(false)} item={selectedItem} />
 
@@ -193,7 +210,7 @@ const Inventory: React.FC = () => {
         isOpen={isAuditModalOpen}
         onClose={() => setIsAuditModalOpen(false)}
         warehouses={warehouses}
-        inventory={products}
+        inventory={inventory}
         onComplete={(audit) => { addAudit(audit); showNotification('تم اعتماد نتائج الجرد وتحديث الأرصدة'); }}
       />
 
@@ -207,7 +224,7 @@ const Inventory: React.FC = () => {
         isOpen={isTransferModalOpen}
         onClose={() => setIsTransferModalOpen(false)}
         warehouses={warehouses}
-        inventory={products}
+        inventory={inventory}
         onTransfer={(t) => { addTransfer(t); showNotification('تمت مناقلة المخزون بنجاح'); }}
       />
 

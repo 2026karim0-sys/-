@@ -38,7 +38,7 @@ const PurchaseDetailModal: React.FC<PurchaseDetailModalProps> = ({ isOpen, onClo
       <div className="space-y-2">
         <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">بيانات المورد:</span>
         <p className="text-sm font-black text-slate-900 dark:text-white">{purchase.supplierName}</p>
-        <p className="text-[10px] font-bold text-slate-500">طريقة السداد: <span className="text-slate-900 dark:text-white font-black">{purchase.paymentMethod.toUpperCase()}</span></p>
+        <p className="text-[10px] font-bold text-slate-500">طريقة السداد: <span className="text-slate-900 dark:text-white font-black">{(purchase.paymentMethod || '').toUpperCase()}</span></p>
         <p className="text-[10px] font-bold text-slate-500">مرجع المورد: <span className="text-slate-900 dark:text-white font-black">{purchase.referenceNumber || 'N/A'}</span></p>
       </div>
       <div className="flex flex-col items-end justify-center">
@@ -66,13 +66,13 @@ const PurchaseDetailModal: React.FC<PurchaseDetailModalProps> = ({ isOpen, onClo
               </tr>
             </thead>
             <tbody>
-              {purchase.items.map((item, idx) => (
+              {(purchase.items || []).map((item, idx) => (
                 <tr key={idx} className="border-b border-slate-200 dark:border-slate-800 last:border-0">
                   <td className="p-3 font-bold">{item.name}</td>
                   <td className="p-3 text-center tabular-nums">{item.quantity}</td>
-                  <td className="p-3 text-center tabular-nums">{item.costPrice.toLocaleString()}</td>
-                  <td className="p-3 text-center tabular-nums">{(item.tax).toLocaleString()}</td>
-                  <td className="p-3 text-center font-black tabular-nums">{(item.total).toLocaleString()}</td>
+                  <td className="p-3 text-center tabular-nums">{(item.costPrice || 0).toLocaleString()}</td>
+                  <td className="p-3 text-center tabular-nums">{(item.tax || 0).toLocaleString()}</td>
+                  <td className="p-3 text-center font-black tabular-nums">{(item.total || 0).toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>
@@ -83,23 +83,23 @@ const PurchaseDetailModal: React.FC<PurchaseDetailModalProps> = ({ isOpen, onClo
           <div className="w-64 space-y-2 p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
             <div className="flex justify-between text-[10px] font-bold text-slate-500 uppercase">
               <span>الإجمالي قبل الضريبة</span>
-              <span className="tabular-nums">{purchase.subTotal.toLocaleString()} SAR</span>
+              <span className="tabular-nums">{(purchase.subTotal || 0).toLocaleString()} SAR</span>
             </div>
             <div className="flex justify-between text-[10px] font-bold text-slate-400 uppercase">
               <span>ضريبة القيمة المضافة (15%)</span>
-              <span className="tabular-nums">{purchase.taxTotal.toLocaleString()} SAR</span>
+              <span className="tabular-nums">{(purchase.taxTotal || 0).toLocaleString()} SAR</span>
             </div>
             <div className="flex justify-between text-lg font-black text-slate-900 dark:text-white border-t-2 border-slate-900 pt-2">
               <span className="tracking-tighter">الصافي النهائي</span>
-              <span className="tabular-nums text-primary">{purchase.grandTotal.toLocaleString()} SAR</span>
+              <span className="tabular-nums text-primary">{(purchase.grandTotal || 0).toLocaleString()} SAR</span>
             </div>
           </div>
         </div>
 
         <div className="flex gap-3 pt-8 print:hidden border-t border-slate-100 dark:border-slate-800">
-          <Button variant="outline" icon={<Printer size={16}/>} onClick={() => window.print()}>طباعة</Button>
-          <Button variant="outline" icon={<Download size={16}/>}>تصدير PDF</Button>
-          <Button variant="outline" icon={<Share2 size={16}/>}>مشاركة</Button>
+          <Button variant="outline" icon={<Printer size={16} />} onClick={() => window.print()}>طباعة</Button>
+          <Button variant="outline" icon={<Download size={16} />}>تصدير PDF</Button>
+          <Button variant="outline" icon={<Share2 size={16} />}>مشاركة</Button>
           <div className="flex-1"></div>
           <Button variant="ghost" onClick={onClose}>إغلاق</Button>
         </div>

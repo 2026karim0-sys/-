@@ -1,111 +1,58 @@
 /**
  * Accounting Types - أنواع المحاسبة
+ * المتوافقة مع قاعدة البيانات الجديدة (Supabase)
  */
+
+import { Database } from './supabase-database';
+
+// Base Types from Database
+type FiscalYearRow = Database['public']['Tables']['fiscal_years']['Row'];
+type AccountRow = Database['public']['Tables']['accounts']['Row'];
+type JournalEntryRow = Database['public']['Tables']['journal_entries']['Row'];
+type JournalEntryLineRow = Database['public']['Tables']['journal_entry_lines']['Row'];
+type AccountTypeRow = Database['public']['Tables']['account_types']['Row'];
 
 // =================== السنوات المالية ===================
 
-export interface FiscalYear {
-    id: string;
-    company_id: string;
-    name: string;
-    start_date: string;
-    end_date: string;
-    is_active: boolean;
-    is_closed: boolean;
-    closed_at?: string;
-    closed_by?: string;
-    opening_balance_journal_id?: string;
-    created_at: string;
-    updated_at: string;
+export interface FiscalYear extends FiscalYearRow {
+    // Additional computed frontend props can go here
 }
 
 // =================== أنواع الحسابات ===================
 
-export type AccountTypeCode = 'asset' | 'liability' | 'equity' | 'revenue' | 'expense' | 'cogs';
+export type AccountTypeCode = 'asset' | 'liability' | 'equity' | 'revenue' | 'expense';
 export type NormalBalance = 'debit' | 'credit';
 
-export interface AccountType {
-    id: string;
+export interface AccountType extends AccountTypeRow {
     code: AccountTypeCode;
-    name: string;
-    name_ar: string;
     normal_balance: NormalBalance;
     report_type: 'balance_sheet' | 'income_statement';
-    display_order: number;
 }
 
 // =================== الحسابات ===================
 
-export interface Account {
-    id: string;
-    company_id: string;
-    code: string;
-    name: string;
-    account_type: AccountTypeCode;
-    type_id?: string;
-    parent_id?: string;
-    level: number;
-    is_header: boolean;
-    allow_transactions: boolean;
+export interface Account extends AccountRow {
+    account_type: AccountTypeCode; // Mapped from relation
     normal_balance: NormalBalance;
-    opening_balance: number;
-    current_balance: number;
-    currency: string;
-    is_active: boolean;
-    created_at: string;
 }
 
-export type AccountInsert = Omit<Account, 'id' | 'created_at' | 'current_balance'>;
-export type AccountUpdate = Partial<AccountInsert>;
+export type AccountInsert = Database['public']['Tables']['accounts']['Insert'];
+export type AccountUpdate = Database['public']['Tables']['accounts']['Update'];
 
 // =================== القيود المحاسبية ===================
 
 export type JournalEntryStatus = 'draft' | 'posted' | 'reversed';
 export type ReferenceType = 'sale' | 'purchase' | 'expense' | 'payment' | 'receipt' | 'manual';
 
-export interface JournalEntry {
-    id: string;
-    company_id: string;
-    fiscal_year_id?: string;
-    entry_number: string;
-    entry_date: string;
-    description: string;
-    reference_type?: ReferenceType;
-    reference_id?: string;
-    reference_number?: string;
-    total_debit: number;
-    total_credit: number;
-    status: JournalEntryStatus;
-    posted_at?: string;
-    posted_by?: string;
-    is_reversal: boolean;
-    reversed_entry_id?: string;
-    reversal_entry_id?: string;
-    reversal_reason?: string;
-    created_by?: string;
-    created_at: string;
-    updated_at: string;
+export interface JournalEntry extends JournalEntryRow {
+    status: JournalEntryStatus | null;
+    reference_type: ReferenceType | null;
 
     // Relations
     lines?: JournalEntryLine[];
 }
 
-export interface JournalEntryLine {
-    id: string;
-    journal_entry_id: string;
-    account_id: string;
-    line_number: number;
-    description?: string;
-    debit_amount: number;
-    credit_amount: number;
-    currency: string;
-    exchange_rate: number;
-    debit_amount_base: number;
-    credit_amount_base: number;
-    party_type?: string;
-    party_id?: string;
-    created_at: string;
-
+export interface JournalEntryLine extends JournalEntryLineRow {
     // Relations
     account?: Account;
 }
@@ -128,46 +75,10 @@ export interface CreateJournalEntryData {
 
 // =================== أسعار الصرف ===================
 
-export interface ExchangeRate {
-    id: string;
-    company_id: string;
-    from_currency: string;
-    to_currency: string;
-    rate: number;
-    effective_date: string;
-    created_at: string;
-}
-
-// =================== الضرائب ===================
-
-export interface TaxCode {
-    id: string;
-    company_id: string;
-    code: string;
-    name: string;
-    name_ar: string;
-    rate: number;
-    tax_type: 'sales' | 'purchase' | 'both';
-    is_included: boolean;
-    sales_account_id?: string;
-    purchase_account_id?: string;
-    is_active: boolean;
-    created_at: string;
-}
+export type ExchangeRate = Database['public']['Tables']['exchange_rates']['Row'];
 
 // =================== الأرصدة ===================
-
-export interface AccountBalance {
-    id: string;
-    company_id: string;
-    code: string;
-    name: string;
-    account_type: AccountTypeCode;
-    normal_balance: NormalBalance;
-    total_debit: number;
-    total_credit: number;
-    balance: number;
-}
+// Views or Computed tables
 
 export interface TrialBalanceRow {
     account_id?: string;
@@ -185,8 +96,8 @@ export interface TrialBalanceRow {
  * التحقق من توازن القيد
  */
 export function isEntryBalanced(lines: { debit_amount: number; credit_amount: number }[]): boolean {
-    const totalDebit = lines.reduce((sum, l) => sum + l.debit_amount, 0);
-    const totalCredit = lines.reduce((sum, l) => sum + l.credit_amount, 0);
+    const totalDebit = lines.reduce((sum, l) => sum + (l.debit_amount || 0), 0);
+    const totalCredit = lines.reduce((sum, l) => sum + (l.credit_amount || 0), 0);
     return Math.abs(totalDebit - totalCredit) < 0.01;
 }
 
@@ -198,7 +109,7 @@ export function calculateEntryTotals(lines: { debit_amount: number; credit_amoun
     totalCredit: number;
 } {
     return {
-        totalDebit: lines.reduce((sum, l) => sum + l.debit_amount, 0),
-        totalCredit: lines.reduce((sum, l) => sum + l.credit_amount, 0)
+        totalDebit: lines.reduce((sum, l) => sum + (l.debit_amount || 0), 0),
+        totalCredit: lines.reduce((sum, l) => sum + (l.credit_amount || 0), 0)
     };
 }

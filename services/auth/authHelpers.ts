@@ -4,7 +4,6 @@
  */
 
 import { AuthUser, AuthError } from '../../types/auth';
-import { UserRole } from '../../types/organization';
 import { rolesService } from '../rolesService';
 
 /**
@@ -90,7 +89,7 @@ export const mapUserToAuthUser = async (user: {
         name: name,
         avatar: user.avatar_url,
         phone: phone,
-        role: (userRole as UserRole) || 'employee',
+        role: userRole || 'employee',
         isActive: user.is_active !== false,
         createdAt: user.created_at || new Date().toISOString(),
         lastLoginAt: new Date().toISOString()

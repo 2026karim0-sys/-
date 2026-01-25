@@ -13,7 +13,7 @@ import { companyService } from './companyService';
 import type { Branch, UpdateType, InsertType } from '../types/supabase-types';
 import type { FiscalYear } from '../types/accounting';
 import type { Currency, ExchangeRateRecord } from '../types/common';
-import type { CompanyInfo } from '../types/settings-extended';
+import type { CompanyInfo, AppSettingsExtended } from '../types/settings-extended';
 import { logger } from '../lib/logger';
 
 // ===================== Types =====================
@@ -23,6 +23,7 @@ export interface SettingsApiData {
     fiscalPeriods: FiscalYear[];
     currencies: Currency[];
     exchangeRates: ExchangeRateRecord[];
+    settings?: Partial<AppSettingsExtended>; // Added settings
 }
 
 export interface LoadSettingsResult {
@@ -37,9 +38,9 @@ const isValidUUID = (id: string): boolean => {
 };
 
 // ===================== Company =====================
-export const loadCompanyFromSupabase = async (companyId: string): Promise<CompanyInfo | null> => {
+export const loadCompanyFromSupabase = async (companyId: string): Promise<{ company: CompanyInfo | null, settings: Partial<AppSettingsExtended> | null }> => {
     if (!companyId || companyId === 'default-company-id' || !isValidUUID(companyId)) {
-        return null;
+        return { company: null, settings: null };
     }
 
     try {
@@ -51,43 +52,37 @@ export const loadCompanyFromSupabase = async (companyId: string): Promise<Compan
 
         if (error || !company) {
             logger.error('Error loading company from Supabase', error);
-            return null;
+            return { company: null, settings: null };
         }
 
-        const companyData = company as {
-            id: string;
-            name: string;
-            name_en?: string;
-            phone?: string;
-            email?: string;
-            address?: string;
-            website?: string;
-            tax_number?: string;
-            commercial_register?: string;
-            logo?: string;
-            created_at?: string;
-        };
+        const companyData = company as any;
 
         logger.info('✅ Loaded company from Supabase', { name: companyData.name });
 
-        return {
+        const companyInfo: CompanyInfo = {
             id: companyData.id,
             name: companyData.name || 'شركتي',
             nameEn: companyData.name_en,
             phone: companyData.phone || '',
             email: companyData.email,
             address: companyData.address || '',
+            city: companyData.city,
+            country: companyData.country,
             website: companyData.website,
             taxNumber: companyData.tax_number,
             commercialRegister: companyData.commercial_register,
-            logo: companyData.logo,
-            baseCurrency: 'YER',
-            fiscalYearStart: '01-01',
+            logo: companyData.logo_url || companyData.logo, // Handle potential naming diff
+            baseCurrency: companyData.base_currency_code || 'IQD',
+            fiscalYearStart: companyData.fiscal_year_start_month ? `01-${companyData.fiscal_year_start_month.toString().padStart(2, '0')}` : '01-01',
             createdAt: companyData.created_at || new Date().toISOString()
         };
+
+        const settings = companyData.settings as Partial<AppSettingsExtended>;
+
+        return { company: companyInfo, settings };
     } catch (err) {
         logger.error('Error in loadCompanyFromSupabase', err as Error);
-        return null;
+        return { company: null, settings: null };
     }
 };
 
@@ -99,14 +94,38 @@ export const updateCompanyInSupabase = async (company: CompanyInfo): Promise<boo
             phone: company.phone,
             email: company.email,
             address: company.address,
+            city: company.city,
+            country: company.country,
             tax_number: company.taxNumber,
             commercial_register: company.commercialRegister,
-            logo: company.logo
+            logo_url: company.logo
         });
         logger.info('Company saved to Supabase', { companyId: company.id });
         return true;
     } catch (error) {
         logger.error('Failed to save company to Supabase', error as Error);
+        return false;
+    }
+};
+
+// ===================== Settings Persistence =====================
+export const saveSettingsToSupabase = async (companyId: string, settings: Partial<AppSettingsExtended>): Promise<boolean> => {
+    if (!isValidUUID(companyId)) return false;
+
+    try {
+        // We only save the dynamic parts of settings, not the company info which is separate
+        // Filter out what we don't want to save if necessary, or save entire blob
+        const { error } = await supabase
+            .from('companies')
+            .update({ settings: settings as any }) // Cast to any to assume jsonb compatibility
+            .eq('id', companyId);
+
+        if (error) throw error;
+
+        logger.debug('Settings jsonb saved to Supabase', { companyId });
+        return true;
+    } catch (error) {
+        logger.error('Failed to save settings to Supabase', error as Error);
         return false;
     }
 };
@@ -121,13 +140,17 @@ export const loadAllSettings = async (companyId: string): Promise<LoadSettingsRe
                 branches: [],
                 fiscalPeriods: [],
                 currencies: [],
-                exchangeRates: []
+                exchangeRates: [],
+                settings: undefined
             },
             error: 'Invalid company ID'
         };
     }
 
     try {
+        // 0. Fetch Company & Settings (Joined)
+        const { company, settings } = await loadCompanyFromSupabase(companyId);
+
         // 1. Fetch Branches
         const branches = await BranchService.getBranches(companyId);
 
@@ -164,11 +187,12 @@ export const loadAllSettings = async (companyId: string): Promise<LoadSettingsRe
         return {
             success: true,
             data: {
-                company: null, // Loaded separately
+                company,
                 branches,
                 fiscalPeriods,
                 currencies,
-                exchangeRates
+                exchangeRates,
+                settings: settings || undefined
             }
         };
     } catch (error: any) {
@@ -270,6 +294,7 @@ export const exchangeRatesApi = {
 export const settingsApiService = {
     loadCompany: loadCompanyFromSupabase,
     updateCompany: updateCompanyInSupabase,
+    saveSettings: saveSettingsToSupabase, // Added export
     loadAllSettings,
     branches: branchesApi,
     fiscalPeriods: fiscalPeriodsApi,

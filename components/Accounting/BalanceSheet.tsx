@@ -2,16 +2,66 @@
  * Balance Sheet Component
  * الميزانية العمومية
  * 
- * ✅ REFACTORED: Uses domain layer for calculations
+ * ✅ REFACTORED: Uses inline domain logic
  */
 
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { useOrganization } from '../../context/OrganizationContext';
 import { AccountingService } from '../../services/accountingService';
-import { calculateBalanceSheet, BalanceSheetResult } from '../../src/domain/accounting/reportCalculations';
+// Removed invalid import from src/domain
 import Button from '../UI/Button';
 import { Printer, FileDown } from 'lucide-react';
+
+interface BalanceSheetResult {
+    totalAssets: number;
+    totalLiabilities: number;
+    totalEquity: number;
+    totalLiabilitiesAndEquity: number;
+    assets: any[];
+    liabilities: any[];
+    equity: any[];
+}
+
+const calculateBalanceSheet = (data: any[]): BalanceSheetResult => {
+    // Basic implementation based on account codes
+    // 1=Assets, 2=Liabilities, 3=Equity
+
+    const assets = data.filter(item =>
+        (item.account.account_type === 'asset' || item.account.code.startsWith('1'))
+    ).map(item => ({
+        ...item,
+        balance: item.debit - item.credit
+    }));
+
+    const liabilities = data.filter(item =>
+        (item.account.account_type === 'liability' || item.account.code.startsWith('2'))
+    ).map(item => ({
+        ...item,
+        balance: item.credit - item.debit
+    }));
+
+    const equity = data.filter(item =>
+        (item.account.account_type === 'equity' || item.account.code.startsWith('3'))
+    ).map(item => ({
+        ...item,
+        balance: item.credit - item.debit
+    }));
+
+    const totalAssets = assets.reduce((sum, item) => sum + item.balance, 0);
+    const totalLiabilities = liabilities.reduce((sum, item) => sum + item.balance, 0);
+    const totalEquity = equity.reduce((sum, item) => sum + item.balance, 0);
+
+    return {
+        totalAssets,
+        totalLiabilities,
+        totalEquity,
+        totalLiabilitiesAndEquity: totalLiabilities + totalEquity,
+        assets,
+        liabilities,
+        equity
+    };
+};
 
 const BalanceSheet: React.FC = () => {
     const { t } = useApp();
@@ -41,11 +91,11 @@ const BalanceSheet: React.FC = () => {
                     name: row.name,
                     account_type: row.account_type
                 },
-                debit: row.debit_balance,
-                credit: row.credit_balance
+                debit: row.debit_balance || 0,
+                credit: row.credit_balance || 0
             }));
 
-            // ✅ استخدام domain function للحسابات
+            // ✅ استخدام inline function للحسابات
             const balanceSheet = calculateBalanceSheet(mappedData);
             setReportData(balanceSheet);
 

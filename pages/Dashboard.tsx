@@ -95,7 +95,7 @@ const Dashboard: React.FC = () => {
   const { t, ui, theme } = useApp();
   const { transactions } = useFinance();
   const { inventory } = useInventory();
-  const { customers, invoices } = useSales();
+  const { customers, sales } = useSales();
   const { suppliers, purchases } = usePurchases();
   const { isHidden, maskValue } = usePrivacy();
 
@@ -207,12 +207,12 @@ const Dashboard: React.FC = () => {
     // تجميع مبيعات كل منتج
     const productSales: Record<string, { name: string; sales: number }> = {};
 
-    invoices.forEach(invoice => {
-      if (invoice.items) {
-        invoice.items.forEach((item: any) => {
+    sales.forEach(sale => {
+      if (sale.items) {
+        sale.items.forEach((item: any) => {
           const productId = item.productId || item.id;
           if (!productSales[productId]) {
-            productSales[productId] = { name: item.name || 'منتج', sales: 0 };
+            productSales[productId] = { name: item.productName || item.name || 'منتج', sales: 0 };
           }
           productSales[productId].sales += item.quantity || 1;
         });
@@ -228,7 +228,7 @@ const Dashboard: React.FC = () => {
         مبيعات: item.sales,
         fill: i === 0 ? '#06b6d4' : i === 1 ? '#8b5cf6' : '#64748b'
       }));
-  }, [invoices]);
+  }, [sales]);
 
   const isDark = theme === 'dark';
 
@@ -415,7 +415,7 @@ const Dashboard: React.FC = () => {
             {[
               { label: 'معدل دوران المخزون', value: `${stats.inventoryTurnover}x`, icon: Activity, color: 'cyan' },
               { label: 'هامش الربح', value: `${stats.profitMargin}%`, icon: TrendingUp, color: 'emerald' },
-              { label: 'فواتير معلقة', value: invoices.filter(i => i.status === 'pending').length, icon: AlertTriangle, color: 'amber' },
+              { label: 'فواتير معلقة', value: sales.filter(i => i.status === 'pending').length, icon: AlertTriangle, color: 'amber' },
               { label: 'طلبات اليوم', value: purchases.length, icon: Truck, color: 'purple' }
             ].map((item, i) => (
               <div key={i} className={`p-4 rounded-xl ${isDark ? 'bg-slate-800/50' : 'bg-slate-100'} flex items-center gap-3`}>

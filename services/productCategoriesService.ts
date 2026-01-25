@@ -120,7 +120,7 @@ export const productCategoriesService = {
     /**
      * إنشاء تصنيف جديد
      */
-    async create(category: Omit<Insert<'product_categories'>, 'company_id'>): Promise<ProductCategory | null> {
+    async create(category: Omit<Insert<'categories'>, 'company_id'>): Promise<ProductCategory | null> {
         try {
             const companyId = await companyService.getCompanyId();
             if (!companyId) {
@@ -129,7 +129,7 @@ export const productCategoriesService = {
             }
 
             const { data, error } = await supabase
-                .from('product_categories')
+                .from('categories')
                 .insert({
                     ...category,
                     company_id: companyId
@@ -153,10 +153,10 @@ export const productCategoriesService = {
     /**
      * تحديث تصنيف
      */
-    async update(id: string, updates: Update<'product_categories'>): Promise<ProductCategory | null> {
+    async update(id: string, updates: Update<'categories'>): Promise<ProductCategory | null> {
         try {
             const { data, error } = await supabase
-                .from('product_categories')
+                .from('categories')
                 .update(updates)
                 .eq('id', id)
                 .select()
@@ -186,7 +186,7 @@ export const productCategoriesService = {
             }
 
             const { error } = await supabase
-                .from('product_categories')
+                .from('categories')
                 .delete()
                 .eq('id', id);
 

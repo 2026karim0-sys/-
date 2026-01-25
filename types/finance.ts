@@ -9,7 +9,7 @@ export interface FinancialEntry {
     amount: number;
     currency: CurrencyCode;
     category: string;
-    status: 'paid' | 'pending' | 'overdue' | 'draft';
+    status?: 'paid' | 'pending' | 'overdue' | 'draft';
     account: string;
 }
 
