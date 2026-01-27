@@ -6,7 +6,7 @@
 
 import { useMemo, useCallback } from 'react';
 import { PermissionModule, PermissionAction, hasPermission } from '../types/permissions';
-import { UserRole } from '../types/organization';
+import { UserRole } from '../types/company';
 import { useApp } from '../context/AppContext';
 
 /**

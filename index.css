@@ -1,3 +1,5 @@
+@import "tailwindcss";
+
 /* Custom animations */
 @keyframes fadeIn {
   from {
@@ -179,8 +181,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ألوان بيج للوضع النهاري */
+/* ===== LIGHT MODE - الوضع النهاري ===== */
 :root {
+  /* Primary Colors - ألوان أساسية */
+  --primary: #b5a387;
+  --primary-light: #c9bca5;
+  --primary-dark: #9d8a6d;
+
+  /* Beige Palette - لوحة البيج */
   --beige-50: #faf8f5;
   --beige-100: #f5f1ea;
   --beige-200: #ebe5d9;
@@ -191,6 +199,68 @@
   --beige-700: #857358;
   --beige-800: #6d5d48;
   --beige-900: #5a4d3c;
+
+  /* Background Colors - خلفيات */
+  --bg-primary: #faf8f5;
+  --bg-secondary: #f5f1ea;
+  --bg-tertiary: #ebe5d9;
+  --bg-card: #ffffff;
+  --bg-hover: #f5f1ea;
+
+  /* Text Colors - نصوص */
+  --text-primary: #2d261e;
+  --text-secondary: #5a4d3c;
+  --text-muted: #857358;
+
+  /* Border Colors - حدود */
+  --border: #ddd4c3;
+  --border-light: #ebe5d9;
+  --border-focus: #b5a387;
+
+  /* Semantic Colors - ألوان دلالية */
+  --success: #059669;
+  --warning: #d97706;
+  --error: #dc2626;
+  --info: #0284c7;
+
+  /* Effects - تأثيرات */
+  --glow: rgba(181, 163, 135, 0.2);
+  --shadow: rgba(45, 38, 30, 0.1);
+}
+
+/* ===== DARK MODE - الوضع الليلي ===== */
+.dark {
+  /* Primary Colors */
+  --primary: #b5a387;
+  --primary-light: #c9bca5;
+  --primary-dark: #9d8a6d;
+
+  /* Background Colors - خلفيات داكنة */
+  --bg-primary: #0f172a;
+  --bg-secondary: #1e293b;
+  --bg-tertiary: #334155;
+  --bg-card: #1e293b;
+  --bg-hover: #334155;
+
+  /* Text Colors - نصوص فاتحة */
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  /* Border Colors - حدود داكنة */
+  --border: #334155;
+  --border-light: #475569;
+  --border-focus: #b5a387;
+
+  /* Semantic Colors */
+  --success: #10b981;
+  --warning: #f59e0b;
+  --error: #ef4444;
+  --info: #0ea5e9;
+
+  /* Effects */
+  --glow: rgba(181, 163, 135, 0.3);
+  --shadow: rgba(0, 0, 0, 0.5);
 }
 
 /* Print styles */
@@ -268,35 +338,43 @@ html.dark.theme-active body {
   color: var(--theme-text-primary) !important;
 }
 
-html.dark.theme-active .bg-slate-950,
+html.dark.theme-active .bg-white,
+html.dark.theme-active .dark\:bg-white,
+html.dark.theme-active .bg-\[\#faf8f5\],
+html.dark.theme-active .dark\:bg-\[\#faf8f5\] {
+  background-color: var(--theme-bg-card) !important;
+}
+
+html.dark.theme-active .bg-gray-50,
+html.dark.theme-active .dark\:bg-gray-800,
+html.dark.theme-active .dark\:bg-gray-800\/50,
+html.dark.theme-active .bg-slate-50,
 html.dark.theme-active .dark\:bg-slate-950 {
   background-color: var(--theme-bg-primary) !important;
 }
 
-html.dark.theme-active .bg-slate-900,
+html.dark.theme-active .bg-gray-100,
+html.dark.theme-active .dark\:bg-gray-900,
+html.dark.theme-active .bg-slate-100,
 html.dark.theme-active .dark\:bg-slate-900 {
   background-color: var(--theme-bg-secondary) !important;
 }
 
-html.dark.theme-active .bg-slate-800,
-html.dark.theme-active .dark\:bg-slate-800 {
+html.dark.theme-active .bg-gray-200,
+html.dark.theme-active .dark\:bg-gray-800,
+html.dark.theme-active .dark\:bg-slate-800,
+html.dark.theme-active .dark\:bg-slate-800\/50,
+html.dark.theme-active .bg-slate-200 {
   background-color: var(--theme-bg-tertiary) !important;
 }
 
-html.dark.theme-active .bg-slate-700,
-html.dark.theme-active .dark\:bg-slate-700 {
-  background-color: var(--theme-bg-hover) !important;
-}
-
+html.dark.theme-active .text-slate-900,
+html.dark.theme-active .text-gray-900,
+html.dark.theme-active .text-black,
 html.dark.theme-active .text-white,
-html.dark.theme-active .dark\:text-white {
-  color: var(--theme-text-primary) !important;
-}
-
-html.dark.theme-active .text-slate-100,
-html.dark.theme-active .dark\:text-slate-100,
-html.dark.theme-active .text-gray-100,
-html.dark.theme-active .dark\:text-gray-100 {
+html.dark.theme-active .dark\:text-white,
+html.dark.theme-active .text-slate-800,
+html.dark.theme-active .dark\:text-slate-100 {
   color: var(--theme-text-primary) !important;
 }
 
@@ -325,7 +403,29 @@ html.dark.theme-active .dark\:border-slate-700 {
 html.dark.theme-active .text-gradient {
   background: var(--theme-gradient);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
+}
+
+/* Dynamic Active States - ensure visibility */
+.active-tab-dynamic {
+  background-color: var(--theme-primary) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px var(--theme-glow, rgba(0, 0, 0, 0.1)) !important;
+}
+
+.btn-primary-dynamic {
+  background-color: var(--theme-primary) !important;
+  color: #ffffff !important;
+}
+
+.btn-primary-dynamic:hover {
+  background-color: var(--theme-primary-dark) !important;
+  opacity: 0.9;
+}
+
+.dark .active-tab-dynamic {
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4) !important;
 }
 
 /* ===== Touch & UX Improvements ===== */
@@ -858,28 +958,60 @@ textarea {
 
 /* ===== Error Display Animations ===== */
 @keyframes shrinkWidth {
-  from { width: 100%; }
-  to { width: 0%; }
+  from {
+    width: 100%;
+  }
+
+  to {
+    width: 0%;
+  }
 }
 
 @keyframes errorShake {
-  0%, 100% { transform: translateX(0); }
-  10%, 30%, 50%, 70%, 90% { transform: translateX(-2px); }
-  20%, 40%, 60%, 80% { transform: translateX(2px); }
+
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  10%,
+  30%,
+  50%,
+  70%,
+  90% {
+    transform: translateX(-2px);
+  }
+
+  20%,
+  40%,
+  60%,
+  80% {
+    transform: translateX(2px);
+  }
 }
 
 @keyframes errorPulse {
-  0%, 100% { 
+
+  0%,
+  100% {
     box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
   }
-  50% { 
+
+  50% {
     box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);
   }
 }
 
 @keyframes errorBounce {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
+
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-5px);
+  }
 }
 
 .animate-shrink-width {
@@ -984,7 +1116,15 @@ textarea {
 }
 
 @keyframes copyPulse {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.1); }
-  100% { transform: scale(1); }
+  0% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.1);
+  }
+
+  100% {
+    transform: scale(1);
+  }
 }

@@ -7,10 +7,10 @@
 
 import { supabase } from '../lib/supabaseClient';
 import { BranchService } from './branchService';
-import { CurrencyService } from './currencyService';
+import { CurrencyService as currencyApi } from './currencyService'; // Exported as currencyApi
 import { fiscalYearsService } from './fiscalYearsService';
 import { companyService } from './companyService';
-import type { Branch, UpdateType, InsertType } from '../types/supabase-types';
+import type { Branch, UpdateType, InsertType } from '../types/supabase-helpers';
 import type { FiscalYear } from '../types/accounting';
 import type { Currency, ExchangeRateRecord } from '../types/common';
 import type { CompanyInfo, AppSettingsExtended } from '../types/settings-extended';
@@ -98,7 +98,7 @@ export const updateCompanyInSupabase = async (company: CompanyInfo): Promise<boo
             country: company.country,
             tax_number: company.taxNumber,
             commercial_register: company.commercialRegister,
-            logo_url: company.logo
+            logo: company.logo // Changed from logo_url to logo as per type error
         });
         logger.info('Company saved to Supabase', { companyId: company.id });
         return true;
@@ -115,9 +115,9 @@ export const saveSettingsToSupabase = async (companyId: string, settings: Partia
     try {
         // We only save the dynamic parts of settings, not the company info which is separate
         // Filter out what we don't want to save if necessary, or save entire blob
-        const { error } = await supabase
-            .from('companies')
-            .update({ settings: settings as any }) // Cast to any to assume jsonb compatibility
+        const { error } = await (supabase
+            .from('companies') as any)
+            .update({ settings: settings as any })
             .eq('id', companyId);
 
         if (error) throw error;
@@ -158,8 +158,8 @@ export const loadAllSettings = async (companyId: string): Promise<LoadSettingsRe
         const fiscalPeriods = await fiscalYearsService.getAll();
 
         // 3. Fetch Currencies
-        const allCurrencies = await CurrencyService.getAllCurrencies();
-        const currencies: Currency[] = allCurrencies.map(c => ({
+        const allCurrencies = await currencyApi.getAllCurrencies();
+        const currencies: Currency[] = allCurrencies.map((c: any) => ({
             code: c.code,
             nameAr: c.name_ar,
             nameEn: c.name_en,
@@ -172,8 +172,8 @@ export const loadAllSettings = async (companyId: string): Promise<LoadSettingsRe
         }));
 
         // 4. Fetch Exchange Rates
-        const rates = await CurrencyService.getCurrentRates(companyId);
-        const exchangeRates: ExchangeRateRecord[] = rates.map(r => ({
+        const rates = await currencyApi.getCurrentRates(companyId);
+        const exchangeRates: ExchangeRateRecord[] = rates.map((r: any) => ({
             id: r.id,
             fromCurrency: r.from_currency,
             toCurrency: r.to_currency,
@@ -257,6 +257,14 @@ export const fiscalPeriodsApi = {
             logger.info('Fiscal period deleted', { id });
         }
         return success;
+    },
+
+    close: async (id: string): Promise<boolean> => {
+        const success = await fiscalYearsService.close(id);
+        if (success) {
+            logger.info('Fiscal period closed', { id });
+        }
+        return success;
     }
 };
 
@@ -274,7 +282,7 @@ export const exchangeRatesApi = {
         }
 
         try {
-            await CurrencyService.setExchangeRate({
+            await currencyApi.setExchangeRate({
                 company_id: companyId,
                 from_currency: rate.fromCurrency,
                 to_currency: rate.toCurrency,
@@ -289,6 +297,8 @@ export const exchangeRatesApi = {
         }
     }
 };
+
+export { currencyApi }; // Explicit export for ReferenceDataContext
 
 // ===================== Export =====================
 export const settingsApiService = {

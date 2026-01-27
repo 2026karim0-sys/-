@@ -3,7 +3,7 @@
  * Supabase Only
  */
 
-import { supabase } from '../../lib/supabase';
+import { supabase } from '../../lib/supabaseClient';
 import { profileService } from '../profileService';
 import { UserProfile, UserRole, AddUserData } from './types';
 import * as cache from './cache';
@@ -84,7 +84,7 @@ export async function getCompanyUsers(companyId: string): Promise<UserProfile[]>
         return profiles.map(p => ({
             id: p.id,
             company_id: p.company_id,
-            name: p.name,
+            name: p.name || '',
             email: p.email,
             phone: p.phone,
             role: p.role,

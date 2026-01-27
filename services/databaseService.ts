@@ -1,10 +1,9 @@
 /**
  * Database Service - خدمة قاعدة البيانات
- * طبقة تجريد للتعامل مع التخزين المحلي
- * تم تحويله للعمل محلياً بدلاً من Supabase
+ * طبقة تجريد تدعم كلاً من LocalStorage و Supabase
  */
 
-import { supabase } from '../lib/supabaseClient';
+import { supabase, currentStorageMode } from '../lib/supabaseClient';
 import { ActivityLogger } from './activityLogger';
 
 // أنواع العمليات
@@ -16,13 +15,32 @@ interface DatabaseResult<T> {
     error: string | null;
 }
 
+// Helper to manage local storage
+const LocalStorageHelper = {
+    getTable: (table: string): any[] => {
+        try {
+            const data = localStorage.getItem(`db_${table}`);
+            return data ? JSON.parse(data) : [];
+        } catch (e) {
+            console.error('Error reading from local storage:', e);
+            return [];
+        }
+    },
+    saveTable: (table: string, data: any[]) => {
+        try {
+            localStorage.setItem(`db_${table}`, JSON.stringify(data));
+        } catch (e) {
+            console.error('Error saving to local storage:', e);
+        }
+    }
+};
+
 /**
  * خدمة قاعدة البيانات
- * تتعامل مباشرة مع Supabase للتخزين السحابي
  */
 export const DatabaseService = {
     /**
-     * جلب البيانات من Supabase
+     * جلب البيانات
      */
     async select<T>(
         table: string,
@@ -32,48 +50,95 @@ export const DatabaseService = {
             limit?: number;
         }
     ): Promise<DatabaseResult<T[]>> {
+        // --- SUPABASE MODE ---
+        if (currentStorageMode === 'supabase') {
+            try {
+                let query = supabase.from(table).select('*');
+
+                if (options?.filter) {
+                    Object.entries(options.filter).forEach(([key, value]) => {
+                        query = query.eq(key, value);
+                    });
+                }
+
+                if (options?.orderBy) {
+                    const [column, direction] = options.orderBy.split(' ');
+                    query = query.order(column, { ascending: direction !== 'desc' });
+                }
+
+                if (options?.limit) {
+                    query = query.limit(options.limit);
+                }
+
+                const { data, error } = await query;
+                if (error) throw error;
+                return { data: data as T[], error: null };
+            } catch (err: any) {
+                console.error(`❌ Supabase select error (${table}):`, err);
+                return { data: null, error: err.message };
+            }
+        }
+
+        // --- LOCAL STORAGE MODE ---
         try {
-            let query = (supabase as any).from(table).select('*');
+            let data = LocalStorageHelper.getTable(table);
 
             if (options?.filter) {
-                Object.entries(options.filter).forEach(([key, value]) => {
-                    query = query.eq(key, value);
+                data = data.filter(item => {
+                    return Object.entries(options.filter!).every(([key, value]) => item[key] == value);
                 });
             }
 
             if (options?.orderBy) {
                 const [column, direction] = options.orderBy.split(' ');
-                query = query.order(column, { ascending: direction !== 'desc' });
+                data.sort((a, b) => {
+                    if (a[column] < b[column]) return direction === 'desc' ? 1 : -1;
+                    if (a[column] > b[column]) return direction === 'desc' ? -1 : 1;
+                    return 0;
+                });
             }
 
             if (options?.limit) {
-                query = query.limit(options.limit);
-            }
-
-            const { data, error } = await query;
-
-            if (error) {
-                console.error(`❌ خطأ في جلب ${table}:`, error);
-                return { data: null, error: error.message };
+                data = data.slice(0, options.limit);
             }
 
             return { data: data as T[], error: null };
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
-            console.error(`❌ استثناء في جلب ${table}:`, err);
+            console.error(`❌ Local select error (${table}):`, err);
             return { data: null, error: errorMessage };
         }
     },
 
     /**
-     * إدراج البيانات في Supabase
+     * إدراج البيانات
      */
     async insert<T extends { id?: string }>(
         table: string,
         data: T,
         context: { userId: string; branchId: string; userName?: string }
     ): Promise<DatabaseResult<T>> {
+        // --- SUPABASE MODE ---
+        if (currentStorageMode === 'supabase') {
+            try {
+                const { data: inserted, error } = await supabase
+                    .from(table)
+                    .insert(data as any)
+                    .select()
+                    .single();
+
+                if (error) throw error;
+                return { data: inserted as T, error: null };
+            } catch (err: any) {
+                console.error(`❌ Supabase insert error (${table}):`, err);
+                return { data: null, error: err.message };
+            }
+        }
+
+        // --- LOCAL STORAGE MODE ---
         try {
+            const tableData = LocalStorageHelper.getTable(table);
+
             // إضافة معرف إذا لم يكن موجوداً
             const newData = {
                 ...data,
@@ -83,40 +148,30 @@ export const DatabaseService = {
                 branch_id: context.branchId
             };
 
-            const { data: insertedData, error } = await (supabase as any)
-                .from(table)
-                .insert(newData)
-                .select()
-                .single();
+            tableData.push(newData);
+            LocalStorageHelper.saveTable(table, tableData);
 
-            if (error) {
-                console.error(`❌ خطأ في إدراج ${table}:`, error);
-                return { data: null, error: error.message };
-            }
-
-            // تسجيل النشاط
+            // تسجيل النشاط (اختياري محلياً)
             ActivityLogger.log({
                 action: 'create',
-                entityType: table as 'sale' | 'purchase' | 'product',
+                entityType: table as any,
                 entityId: newData.id,
                 userId: context.userId,
                 userName: context.userName || 'مستخدم',
-                organizationId: 'default',
+                companyId: 'default',
                 branchId: context.branchId,
-                newData: newData as Record<string, unknown>
+                newData: newData as any
             });
 
-            console.log(`✅ تم إدراج ${table}:`, newData.id);
-            return { data: insertedData as T, error: null };
+            return { data: newData as T, error: null };
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
-            console.error(`❌ استثناء في إدراج ${table}:`, err);
             return { data: null, error: errorMessage };
         }
     },
 
     /**
-     * تحديث بيانات في Supabase
+     * تحديث البيانات
      */
     async update<T extends { id: string }>(
         table: string,
@@ -124,96 +179,89 @@ export const DatabaseService = {
         updates: Partial<T>,
         context: { userId: string; branchId: string; userName?: string }
     ): Promise<DatabaseResult<T>> {
-        try {
-            // جلب البيانات القديمة للتسجيل
-            const { data: oldData } = await (supabase as any)
-                .from(table)
-                .select('*')
-                .eq('id', id)
-                .single();
+        // --- SUPABASE MODE ---
+        if (currentStorageMode === 'supabase') {
+            try {
+                const { data: updated, error } = await supabase
+                    .from(table)
+                    .update(updates as any)
+                    .eq('id', id)
+                    .select()
+                    .single();
 
+                if (error) throw error;
+                return { data: updated as T, error: null };
+            } catch (err: any) {
+                console.error(`❌ Supabase update error (${table}):`, err);
+                return { data: null, error: err.message };
+            }
+        }
+
+        // --- LOCAL STORAGE MODE ---
+        try {
+            const tableData = LocalStorageHelper.getTable(table);
+            const index = tableData.findIndex(item => item.id === id);
+
+            if (index === -1) {
+                return { data: null, error: 'Record not found' };
+            }
+
+            const oldData = tableData[index];
             const updatedData = {
+                ...oldData,
                 ...updates,
                 updated_at: new Date().toISOString()
             };
 
-            const { data: result, error } = await (supabase as any)
-                .from(table)
-                .update(updatedData)
-                .eq('id', id)
-                .select()
-                .single();
+            tableData[index] = updatedData;
+            LocalStorageHelper.saveTable(table, tableData);
 
-            if (error) {
-                console.error(`❌ خطأ في تحديث ${table}:`, error);
-                return { data: null, error: error.message };
-            }
-
-            // تسجيل النشاط
-            ActivityLogger.log({
-                action: 'update',
-                entityType: table as 'sale' | 'purchase' | 'product',
-                entityId: id,
-                userId: context.userId,
-                userName: context.userName || 'مستخدم',
-                organizationId: 'default',
-                branchId: context.branchId,
-                oldData: oldData as Record<string, unknown>,
-                newData: result as Record<string, unknown>
-            });
-
-            console.log(`✅ تم تحديث ${table}:`, id);
-            return { data: result as T, error: null };
+            return { data: updatedData as T, error: null };
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
-            console.error(`❌ استثناء في تحديث ${table}:`, err);
             return { data: null, error: errorMessage };
         }
     },
 
     /**
-     * حذف بيانات من Supabase
+     * حذف البيانات
      */
     async delete(
         table: string,
         id: string,
         context: { userId: string; branchId: string; userName?: string }
     ): Promise<DatabaseResult<boolean>> {
+        // --- SUPABASE MODE ---
+        if (currentStorageMode === 'supabase') {
+            try {
+                const { error } = await supabase
+                    .from(table)
+                    .delete()
+                    .eq('id', id);
+
+                if (error) throw error;
+                return { data: true, error: null };
+            } catch (err: any) {
+                console.error(`❌ Supabase delete error (${table}):`, err);
+                return { data: false, error: err.message };
+            }
+        }
+
+        // --- LOCAL STORAGE MODE ---
         try {
-            // جلب البيانات قبل الحذف للتسجيل
-            const { data: oldData } = await (supabase as any)
-                .from(table)
-                .select('*')
-                .eq('id', id)
-                .single();
+            let tableData = LocalStorageHelper.getTable(table);
+            const oldData = tableData.find(item => item.id === id);
 
-            const { error } = await (supabase as any)
-                .from(table)
-                .delete()
-                .eq('id', id);
-
-            if (error) {
-                console.error(`❌ خطأ في حذف ${table}:`, error);
-                return { data: false, error: error.message };
+            if (!oldData) {
+                return { data: false, error: 'Record not found' };
             }
 
-            // تسجيل النشاط
-            ActivityLogger.log({
-                action: 'delete',
-                entityType: table as 'sale' | 'purchase' | 'product',
-                entityId: id,
-                userId: context.userId,
-                userName: context.userName || 'مستخدم',
-                organizationId: 'default',
-                branchId: context.branchId,
-                oldData: oldData as Record<string, unknown>
-            });
+            tableData = tableData.filter(item => item.id !== id);
+            LocalStorageHelper.saveTable(table, tableData);
 
-            console.log(`✅ تم حذف ${table}:`, id);
             return { data: true, error: null };
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
-            console.error(`❌ استثناء في حذف ${table}:`, err);
             return { data: false, error: errorMessage };
         }
     },
@@ -225,35 +273,56 @@ export const DatabaseService = {
         table: string,
         id: string
     ): Promise<DatabaseResult<T>> {
-        try {
-            const { data, error } = await (supabase as any)
-                .from(table)
-                .select('*')
-                .eq('id', id)
-                .single();
+        if (currentStorageMode === 'supabase') {
+            try {
+                const { data, error } = await supabase
+                    .from(table)
+                    .select('*')
+                    .eq('id', id)
+                    .single();
 
-            if (error) {
-                console.error(`❌ خطأ في جلب ${table}:`, error);
-                return { data: null, error: error.message };
+                if (error) throw error;
+                return { data: data as T, error: null };
+            } catch (err: any) {
+                return { data: null, error: err.message };
             }
+        }
 
-            return { data: data as T, error: null };
+        try {
+            const tableData = LocalStorageHelper.getTable(table);
+            const item = tableData.find(row => row.id === id);
+            if (!item) return { data: null, error: 'Record not found' };
+            return { data: item as T, error: null };
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
-            console.error(`❌ استثناء في جلب ${table}:`, err);
             return { data: null, error: errorMessage };
         }
     },
 
     /**
-     * إدراج عدة سجلات
+     * إدراج متعدد
      */
     async insertMany<T extends { id?: string }>(
         table: string,
         items: T[],
         context: { userId: string; branchId: string; userName?: string }
     ): Promise<DatabaseResult<T[]>> {
+        if (currentStorageMode === 'supabase') {
+            try {
+                const { data, error } = await supabase
+                    .from(table)
+                    .insert(items as any)
+                    .select();
+
+                if (error) throw error;
+                return { data: data as T[], error: null };
+            } catch (err: any) {
+                return { data: null, error: err.message };
+            }
+        }
+
         try {
+            const tableData = LocalStorageHelper.getTable(table);
             const newItems = items.map(item => ({
                 ...item,
                 id: item.id || `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
@@ -262,22 +331,13 @@ export const DatabaseService = {
                 branch_id: context.branchId
             }));
 
-            const { data, error } = await (supabase as any)
-                .from(table)
-                .insert(newItems)
-                .select();
-
-            if (error) {
-                console.error(`❌ خطأ في إدراج متعدد ${table}:`, error);
-                return { data: null, error: error.message };
-            }
-
-            console.log(`✅ تم إدراج ${items.length} سجل في ${table}`);
-            return { data: data as T[], error: null };
+            tableData.push(...newItems);
+            LocalStorageHelper.saveTable(table, tableData);
+            return { data: newItems as T[], error: null };
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : String(err);
-            console.error(`❌ استثناء في إدراج متعدد ${table}:`, err);
             return { data: null, error: errorMessage };
         }
     }
 };
+

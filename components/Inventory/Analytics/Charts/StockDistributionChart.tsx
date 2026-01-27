@@ -16,7 +16,7 @@ const StockDistributionChart: React.FC<StockDistributionChartProps> = ({ data })
     return (
         <div className={`p-4 rounded-2xl border ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'}`}>
             <h3 className={`text-sm font-bold mb-4 ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>توزيع قيمة المخزون (حسب الفئة)</h3>
-            <div className="h-[300px] w-full" dir="ltr">
+            <div style={{ width: '100%', height: 400 }} dir="ltr">
                 <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                         <Pie

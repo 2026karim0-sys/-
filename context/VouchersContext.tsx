@@ -5,11 +5,11 @@ import { useApp } from './AppContext';
 import { useUser } from './app/UserContext';
 
 import { AutoJournalService } from '../services/autoJournalService';
-import { useOrganization } from './OrganizationContext';
+import { useCompany } from './CompanyContext';
 import { vouchersService } from '../services/vouchersService';
 
 // Intefaces from supabase
-import type { Voucher } from '../types/supabase-types';
+import type { Voucher } from '../types/database';
 
 interface VouchersContextValue {
     // سندات القبض
@@ -38,8 +38,8 @@ const VouchersContext = createContext<VouchersContextValue | undefined>(undefine
 
 export const VouchersProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const { showNotification } = useApp();
-    const { user } = useUser();
-    const { company } = useOrganization();
+    const { user, companyId } = useUser();
+    const { activeCompany: company } = useCompany();
 
     const [receiptVouchers, setReceiptVouchers] = useState<any[]>([]);
     const [paymentVouchers, setPaymentVouchers] = useState<any[]>([]);
@@ -47,24 +47,26 @@ export const VouchersProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const [loading, setLoading] = useState(false);
 
     const refreshData = useCallback(async () => {
-        if (!user?.companyId) return;
+        if (!companyId) return;
 
         setLoading(true);
         try {
             const [fetchedReceipts, fetchedPayments] = await Promise.all([
-                vouchersService.getReceipts(user.companyId),
-                vouchersService.getPayments(user.companyId)
+                vouchersService.getReceipts(companyId),
+                vouchersService.getPayments(companyId)
             ]);
 
             // Map DB format to Frontend format
             const mapVoucher = (v: any) => ({
                 ...v,
-                voucherNumber: v.voucher_number || v.voucherNumber,
-                date: v.voucher_date || v.date,
-                customerId: v.customer_id || v.customerId,
-                supplierId: v.supplier_id || v.supplierId,
-                customerName: v.customers?.name || v.customerName || '---',
-                supplierName: v.suppliers?.name || v.supplierName || '---',
+                voucherNumber: v.number || v.voucherNumber,
+                date: v.date,
+                // Map partner_id to customerId or supplierId based on type
+                customerId: v.voucher_type === 'receipt' ? (v.partner_id || v.customer_id) : undefined,
+                supplierId: v.voucher_type === 'payment' ? (v.partner_id || v.supplier_id) : undefined,
+                partnerId: v.partner_id, // Keep original too
+                customerName: v.partners?.name || v.customers?.name || v.customerName || '---',
+                supplierName: v.partners?.name || v.suppliers?.name || v.supplierName || '---',
                 amount: v.amount,
                 currency: v.currency || 'SAR',
                 paymentMethod: v.payment_method || v.paymentMethod,
@@ -73,43 +75,69 @@ export const VouchersProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             });
 
             setReceiptVouchers(fetchedReceipts.map(mapVoucher));
-            setPaymentVouchers(fetchedPayments.map(mapVoucher));
+            // Filter out generic expenses (where partner_id is null) from Vouchers page
+            setPaymentVouchers(fetchedPayments.filter((p: any) => p.partner_id).map(mapVoucher));
         } catch (error) {
             console.error('Error fetching vouchers:', error);
             showNotification('فشل تحديث بيانات السندات', 'error');
         } finally {
             setLoading(false);
         }
-    }, [user?.companyId, showNotification]);
+    }, [companyId, showNotification]);
 
     useEffect(() => {
-        if (user?.companyId) {
+        if (companyId) {
             refreshData();
         }
-    }, [user?.companyId, refreshData]);
+    }, [companyId, refreshData]);
 
     const addReceiptVoucher = useCallback(async (voucher: any) => {
-        if (!user?.companyId) return;
+        if (!companyId || !user?.id) return;
         try {
             // Map frontend voucher to Supabase schema
             const dbVoucher: any = {
-                voucher_type: 'receipt',
+                type: 'receipt',
                 amount: voucher.amount || parseFloat(voucher.amount),
                 voucher_date: voucher.date || new Date().toISOString().split('T')[0],
-                customer_id: voucher.customerId,
+                partner_id: voucher.customerId, // Use partner_id
                 payment_method: voucher.paymentMethod || 'cash',
                 description: voucher.notes,
                 status: voucher.status || 'completed',
-                user_id: user.id
+                created_by: user.id,
+                currency: voucher.currency // Ensure currency is saved
             };
 
-            const added = await vouchersService.create(user.companyId, dbVoucher);
+            const added = await vouchersService.create(companyId, dbVoucher);
             if (added) {
+                // 🔗 إنشاء القيد المحاسبي تلقائياً
+                try {
+                    const journalSuccess = await AutoJournalService.createReceiptVoucherEntry(
+                        {
+                            id: added.id,
+                            voucher_number: added.number,
+                            voucher_date: (added as any).date,
+                            amount: added.amount || 0,
+                            partner_name: voucher.customerName || ''
+                        },
+                        companyId,
+                        user.id
+                    );
+                    if (journalSuccess) {
+                        console.log('✅ Journal entry created for receipt voucher:', added.number);
+                    } else {
+                        console.warn('⚠️ Failed to create journal entry for receipt voucher:', added.number);
+                    }
+                } catch (journalError) {
+                    console.error('❌ Error creating journal entry:', journalError);
+                }
+
                 // Map back to frontend format for display
                 const frontendVoucher = {
                     ...added,
-                    voucherNumber: added.voucher_number,
+                    voucherNumber: added.number,
                     customerName: voucher.customerName,
+                    customerId: voucher.customerId,
+                    currency: voucher.currency
                 };
                 setReceiptVouchers(prev => [frontendVoucher, ...prev]);
                 showNotification('تم إضافة سند القبض بنجاح', 'success');
@@ -118,14 +146,14 @@ export const VouchersProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             console.error('Error adding receipt voucher:', error);
             showNotification('فشل إضافة سند القبض', 'error');
         }
-    }, [user?.companyId, user?.id, showNotification]);
+    }, [companyId, user?.id, showNotification]);
 
     const updateReceiptVoucher = useCallback(async (voucher: any) => {
         // Implementation for update
     }, []);
 
     const deleteReceiptVoucher = useCallback(async (id: string) => {
-        if (!user?.companyId) return;
+        if (!companyId) return;
         try {
             const success = await vouchersService.delete(id);
             if (success) {
@@ -136,29 +164,52 @@ export const VouchersProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             console.error('Error deleting receipt voucher:', e);
             showNotification('فشل حذف السند', 'error');
         }
-    }, [user?.companyId, showNotification]);
+    }, [companyId, showNotification]);
 
     const addPaymentVoucher = useCallback(async (voucher: any) => {
-        if (!user?.companyId) return;
+        if (!user?.companyId || !user?.id) return;
         try {
             // Map frontend voucher to Supabase schema
             const dbVoucher: any = {
-                voucher_type: 'payment',
+                type: 'payment',
                 amount: voucher.amount || parseFloat(voucher.amount),
                 voucher_date: voucher.date || new Date().toISOString().split('T')[0],
-                supplier_id: voucher.supplierId,
+                partner_id: voucher.supplierId, // Use partner_id
                 payment_method: voucher.paymentMethod || 'cash',
                 description: voucher.notes,
                 status: voucher.status || 'completed',
-                user_id: user.id
+                created_by: user.id,
+                currency: voucher.currency // Ensure currency is saved
             };
 
             const added = await vouchersService.create(user.companyId, dbVoucher);
             if (added) {
+                // 🔗 إنشاء القيد المحاسبي تلقائياً
+                try {
+                    const journalSuccess = await AutoJournalService.createPaymentVoucherEntry(
+                        {
+                            id: added.id,
+                            voucher_number: added.number,
+                            voucher_date: (added as any).date,
+                            amount: added.amount || 0,
+                            partner_name: voucher.supplierName || ''
+                        },
+                        user.companyId,
+                        user.id
+                    );
+                    if (journalSuccess) {
+                        console.log('✅ Journal entry created for payment voucher:', added.number);
+                    } else {
+                        console.warn('⚠️ Failed to create journal entry for payment voucher:', added.number);
+                    }
+                } catch (journalError) {
+                    console.error('❌ Error creating journal entry:', journalError);
+                }
+
                 // Map back to frontend format
                 const frontendVoucher = {
                     ...added,
-                    voucherNumber: added.voucher_number,
+                    voucherNumber: added.number,
                     supplierName: voucher.supplierName,
                 };
                 setPaymentVouchers(prev => [frontendVoucher, ...prev]);
@@ -175,7 +226,7 @@ export const VouchersProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }, []);
 
     const deletePaymentVoucher = useCallback(async (id: string) => {
-        if (!user?.companyId) return;
+        if (!companyId) return;
         try {
             const success = await vouchersService.delete(id);
             if (success) {
@@ -186,7 +237,7 @@ export const VouchersProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             console.error('Error deleting payment voucher:', e);
             showNotification('فشل حذف السند', 'error');
         }
-    }, [user?.companyId, showNotification]);
+    }, [companyId, showNotification]);
 
     const getTotalReceipts = useCallback((currency = 'SAR') => {
         return receiptVouchers
@@ -208,7 +259,7 @@ export const VouchersProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         return paymentVouchers.filter(v => v.supplier_id === supplierId);
     }, [paymentVouchers]);
 
-    const value: VouchersContextValue = {
+    const value = React.useMemo<VouchersContextValue>(() => ({
         receiptVouchers,
         addReceiptVoucher,
         updateReceiptVoucher,
@@ -223,7 +274,22 @@ export const VouchersProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         getSupplierPayments,
         loading,
         refreshData
-    };
+    }), [
+        receiptVouchers,
+        addReceiptVoucher,
+        updateReceiptVoucher,
+        deleteReceiptVoucher,
+        paymentVouchers,
+        addPaymentVoucher,
+        updatePaymentVoucher,
+        deletePaymentVoucher,
+        getTotalReceipts,
+        getTotalPayments,
+        getCustomerReceipts,
+        getSupplierPayments,
+        loading,
+        refreshData
+    ]);
 
     return <VouchersContext.Provider value={value}>{children}</VouchersContext.Provider>;
 };

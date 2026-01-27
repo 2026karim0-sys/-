@@ -2,8 +2,11 @@
  * Roles Service - خدمة إدارة الأدوار والصلاحيات
  */
 
-import { supabase, currentStorageMode } from '../lib/supabaseClient';
-import { Role, Permission, UserCompanyRole, PERMISSIONS, hasPermission } from '../types/roles';
+import { supabase } from '../lib/supabaseClient';
+// import { currentStorageMode } from '../lib/supabaseClient'; // Deprecated
+const currentStorageMode = 'supabase'; // Hardcoded for now or imported from config if needed
+import { Role, Permission, UserCompanyRole, PERMISSIONS } from '../types/roles';
+import { hasPermission } from '../utils/permissions';
 
 // =================== كاش الصلاحيات ===================
 let cachedUserPermissions: Map<string, string[]> = new Map();

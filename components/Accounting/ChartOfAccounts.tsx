@@ -1,21 +1,39 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Card from '../UI/Card';
 import Button from '../UI/Button';
 import AddAccountModal from './AddAccountModal';
 import {
     FolderTree, ChevronLeft, ChevronDown, Plus, Edit2, Trash2,
-    Wallet, Scale, Crown, TrendingUp, TrendingDown
+    Wallet, Scale, Crown, TrendingUp, TrendingDown, Loader2
 } from 'lucide-react';
-import { Account, AccountType, AccountTypeLabels, AccountTypeColors, DEFAULT_ACCOUNTS } from '../../types/accounts';
+import { Account, AccountType, AccountTypeLabels, AccountTypeColors } from '../../types/accounts';
+import { useAccountingSafe } from '../../context/AccountingContext';
 
-// إنشاء الحسابات الافتراضية مع IDs
-const createDefaultAccounts = (): Account[] => {
-    return DEFAULT_ACCOUNTS.map((acc, index) => ({
-        ...acc,
-        id: acc.code,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-    }));
+// Map Supabase account to local Account type
+const mapSupabaseAccount = (acc: any): Account => ({
+    id: acc.id,
+    code: acc.code || '',
+    name: acc.name_ar || acc.name || '',
+    type: mapAccountType(acc.account_type || acc.type),
+    parentId: acc.parent_id,
+    level: acc.level || 0,
+    isActive: acc.is_active !== false,
+    balance: acc.balance || 0,
+    description: acc.description || '',
+    createdAt: acc.created_at || new Date().toISOString(),
+    updatedAt: acc.updated_at || new Date().toISOString()
+});
+
+// Map account type code to AccountType
+const mapAccountType = (type: string): AccountType => {
+    const typeMap: Record<string, AccountType> = {
+        'asset': 'asset', 'assets': 'asset', '1': 'asset',
+        'liability': 'liability', 'liabilities': 'liability', '2': 'liability',
+        'equity': 'equity', '3': 'equity',
+        'revenue': 'revenue', 'income': 'revenue', '4': 'revenue',
+        'expense': 'expense', 'expenses': 'expense', '5': 'expense'
+    };
+    return typeMap[type?.toLowerCase?.()] || 'asset';
 };
 
 interface AccountNodeProps {
@@ -129,13 +147,28 @@ const AccountNode: React.FC<AccountNodeProps> = ({
 };
 
 const ChartOfAccounts: React.FC = () => {
-    const [accounts, setAccounts] = useState<Account[]>(createDefaultAccounts);
-    const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set(['1000', '2000', '3000', '4000', '5000']));
+    const { accounts: supabaseAccounts, addAccount, updateAccount, deleteAccount, loading } = useAccountingSafe();
+
+    // Map Supabase accounts to local Account type
+    const accounts = useMemo(() =>
+        supabaseAccounts.map(mapSupabaseAccount),
+        [supabaseAccounts]
+    );
+
+    const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set(['1', '2', '3', '4', '5']));
     const [searchTerm, setSearchTerm] = useState('');
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
+    // Auto-expand root accounts when data loads
+    useEffect(() => {
+        if (accounts.length > 0) {
+            const rootIds = accounts.filter(a => a.level === 0 || a.level === 1).map(a => a.id);
+            setExpandedIds(new Set(rootIds));
+        }
+    }, [accounts.length]);
+
     const rootAccounts = useMemo(() => {
-        return accounts.filter(a => !a.parentId || a.level === 0);
+        return accounts.filter(a => !a.parentId || a.level === 0 || a.level === 1);
     }, [accounts]);
 
     const filteredAccounts = useMemo(() => {

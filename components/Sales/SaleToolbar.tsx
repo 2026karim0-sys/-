@@ -31,7 +31,7 @@ const SaleToolbar: React.FC<SaleToolbarProps> = ({
             key={tab.id}
             onClick={() => setActiveTab(tab.id as any)}
             className={`px-6 py-2.5 text-[10px] font-black flex items-center gap-2 transition-all ${activeTab === tab.id
-              ? 'bg-primary text-white shadow-lg shadow-primary/20'
+              ? 'active-tab-dynamic scale-[1.02]'
               : 'text-slate-500 hover:text-primary hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
           >

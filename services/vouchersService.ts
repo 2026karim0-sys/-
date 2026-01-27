@@ -6,6 +6,8 @@
 import { supabase } from '../lib/supabaseClient';
 import type { Voucher } from '../types/supabase-helpers';
 
+const activeStatus = (s: string) => ['posted', 'completed', 'approved'].includes(s);
+
 // Alias for clarity if needed, though 'type' is strict 'receipt' | 'payment'
 export type VoucherType = 'receipt' | 'payment';
 
@@ -16,24 +18,65 @@ export const vouchersService = {
     /**
      * جلب جميع السندات
      */
-    async getAll(companyId: string, type?: VoucherType): Promise<Voucher[]> {
+    async getAll(companyId: string, type?: VoucherType): Promise<any[]> {
         try {
-            // Note: In V6, customers and suppliers are 'partners'.
-            // The relationship might need to be explicit if strict FK names are used, e.g. partners!vouchers_partner_id_fkey
-            // But usually 'partners' is enough if one FK.
+            // Try view first, fallback to direct table query
+            let query = (supabase as any)
+                .from('view_vouchers_detailed')
+                .select('*')
+                .eq('company_id', companyId)
+                .order('date', { ascending: false });
+
+            if (type) query = query.eq('type', type);
+
+            const { data, error } = await query;
+
+            // If view doesn't exist, fallback to direct table with joins
+            if (error && error.code === '42P01') { // relation does not exist
+                console.warn('⚠️ view_vouchers_detailed not found, using direct query');
+                return this.getAllDirect(companyId, type);
+            }
+
+            if (error) throw error;
+            return data || [];
+        } catch (err) {
+            console.error('❌ خطأ في جلب السندات:', err);
+            // Try direct query as last resort
+            return this.getAllDirect(companyId, type);
+        }
+    },
+
+    /**
+     * جلب السندات مباشرة من الجدول (fallback)
+     */
+    async getAllDirect(companyId: string, type?: VoucherType): Promise<any[]> {
+        try {
             let query = (supabase as any)
                 .from('vouchers')
-                .select('*, partners(name)')
+                .select(`
+                    *,
+                    partners:partner_id (id, name_ar, name_en, name)
+                `)
                 .eq('company_id', companyId)
-                .order('date', { ascending: false }); // 'date' instead of 'voucher_date' in V6? Check types. V6 TS says 'date'.
+                .is('deleted_at', null)
+                .order('date', { ascending: false });
 
             if (type) query = query.eq('type', type);
 
             const { data, error } = await query;
             if (error) throw error;
-            return data || [];
+
+            // Map to expected format
+            return (data || []).map((v: any) => ({
+                ...v,
+                number: v.number,
+                date: v.date,
+                type: v.type,
+                partner_name_ar: v.partners?.name_ar || v.partners?.name || '',
+                partner_name_en: v.partners?.name_en || ''
+            }));
         } catch (err) {
-            console.error('❌ خطأ في جلب السندات:', err);
+            console.error('❌ خطأ في جلب السندات (direct):', err);
             return [];
         }
     },
@@ -70,11 +113,11 @@ export const vouchersService = {
     /**
      * جلب سندات شريك (جديد V6)
      */
-    async getByPartner(companyId: string, partnerId: string): Promise<Voucher[]> {
+    async getByPartner(companyId: string, partnerId: string): Promise<any[]> {
         try {
             const { data, error } = await (supabase as any)
-                .from('vouchers')
-                .select('*, partners(name)')
+                .from('view_vouchers_detailed')
+                .select('*')
                 .eq('company_id', companyId)
                 .eq('partner_id', partnerId)
                 .order('date', { ascending: false });
@@ -84,6 +127,23 @@ export const vouchersService = {
         } catch (err) {
             console.error('❌ خطأ في جلب سندات الشريك:', err);
             return [];
+        }
+    },
+
+    /**
+     * ترحيل السند (إنشاء قيود محاسبية)
+     */
+    async postVoucher(voucherId: string): Promise<boolean> {
+        try {
+            const { data, error } = await (supabase as any)
+                .rpc('post_voucher', { p_voucher_id: voucherId });
+
+            if (error) throw error;
+            console.log('✅ تم ترحيل السند:', voucherId);
+            return data?.success || false;
+        } catch (err) {
+            console.error('❌ خطأ في ترحيل السند:', err);
+            return false;
         }
     },
 
@@ -101,10 +161,15 @@ export const vouchersService = {
 
             const voucherNumber = await this.generateNumber(companyId, voucherType);
 
+            // Default to draft initially to allow RPC to handle posting
+            const initialStatus = 'draft';
+            const requestedStatus = voucher.status || 'draft';
+
             const payload: any = {
                 ...voucher,
                 company_id: companyId,
-                voucher_number: voucherNumber
+                number: voucherNumber,
+                status: initialStatus
             };
 
             const { data, error } = await (supabase as any)
@@ -114,7 +179,15 @@ export const vouchersService = {
                 .single();
 
             if (error) throw error;
-            console.log('✅ تم إنشاء سند جديد:', data.id);
+            console.log('✅ تم إنشاء سند (مسودة):', data.id);
+
+            // If user requested completed/posted, trigger the RPC
+            if (activeStatus(requestedStatus)) {
+                await this.postVoucher(data.id);
+                // Return updated data
+                return { ...data, status: 'posted' };
+            }
+
             return data;
         } catch (err) {
             console.error('❌ خطأ في إنشاء السند:', err);

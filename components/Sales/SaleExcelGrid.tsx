@@ -43,7 +43,9 @@ const SaleExcelGrid: React.FC<SaleExcelGridProps> = ({ data, onViewAction, onEdi
       label: 'الإجمالي',
       width: 130,
       render: (row: Sale) => (
-        <span className="font-black tabular-nums">{row.grandTotal.toLocaleString()} {row.saleCurrency === 'YER' ? '﷼' : row.saleCurrency === 'SAR' ? 'ر.س' : row.saleCurrency || 'ر.س'}</span>
+        <span className="font-black tabular-nums">
+          {(row.grandTotal || 0).toLocaleString()} {row.saleCurrency === 'YER' ? '﷼' : row.saleCurrency === 'SAR' ? 'ر.س' : row.saleCurrency || 'ر.س'}
+        </span>
       )
     },
     {

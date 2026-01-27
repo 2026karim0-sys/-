@@ -48,8 +48,8 @@ const Header: React.FC<HeaderProps> = ({ onOpenMenu }) => {
     <header className={`
       h-16 border-b flex items-center justify-between px-3 lg:px-8 shrink-0 transition-all duration-500 z-30 relative
       ${theme === 'light'
-        ? 'bg-[#faf8f5] border-amber-200/30 shadow-sm'
-        : 'bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-950 border-indigo-800/30 shadow-lg shadow-indigo-900/20'
+        ? 'bg-white border-slate-200'
+        : 'bg-slate-900 border-slate-800'
       }
     `}>
       <div className="flex items-center gap-2 sm:gap-4 flex-1">

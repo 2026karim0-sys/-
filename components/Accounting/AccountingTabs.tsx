@@ -29,8 +29,8 @@ const AccountingTabs: React.FC<AccountingTabsProps> = ({ tabs, activeTab, onTabC
                 flex items-center gap-2 px-6 py-3 text-[10px] font-black uppercase tracking-wider
                 rounded-lg transition-all whitespace-nowrap
                 ${isActive
-                                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400 shadow-sm'
-                                    : 'text-slate-500 hover:text-emerald-600 hover:bg-slate-50 dark:hover:bg-slate-800'
+                                    ? 'active-tab-dynamic scale-[1.05]'
+                                    : 'text-slate-500 hover:text-primary hover:bg-slate-50 dark:hover:bg-slate-800'
                                 }
               `}
                         >

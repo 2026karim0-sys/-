@@ -2,7 +2,7 @@
  * Profile Helpers - دوال مساعدة للملفات الشخصية
  */
 
-import { UserProfile } from '../../types/organization';
+import { UserProfile } from '../../types/company';
 
 /**
  * تحويل بيانات Supabase للنوع المحلي

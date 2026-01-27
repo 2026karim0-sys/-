@@ -38,7 +38,7 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ isMobile = false, onClose }
 
     // Contexts
     const { inventory: items } = useInventory();
-    const { customers, invoices: saleInvoices } = useSales();
+    const { customers, sales: saleInvoices } = useSales(); // Use sales property directly
     const { suppliers, purchases } = usePurchases();
     const { expenses } = useFinance();
     const { companies } = useSettings();
@@ -67,14 +67,14 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ isMobile = false, onClose }
         // 1. Inventory Items (Name, Part Number, SKU)
         items.forEach(item => {
             if (
-                item.name.toLowerCase().includes(q) ||
+                (item.name && item.name.toLowerCase().includes(q)) ||
                 (item.itemNumber && item.itemNumber.toLowerCase().includes(q)) ||
                 (item.sku && item.sku.toLowerCase().includes(q))
             ) {
                 searchResults.push({
                     id: item.id,
                     type: 'item',
-                    title: item.name,
+                    title: item.name || 'بدون اسم',
                     subtitle: `SKU: ${item.sku || '-'} | الكمية: ${item.quantity}`,
                     link: '/inventory',
                     icon: Box
@@ -117,16 +117,20 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ isMobile = false, onClose }
         });
 
         // 4. Sales Invoices
-        saleInvoices.forEach(inv => {
+        saleInvoices.forEach((inv: any) => {
+            const num = inv.invoiceNumber || inv.invoice_number || '';
+            const name = inv.customerName || inv.customer?.name || '';
+            const amount = inv.grandTotal || inv.grand_total || 0;
+
             if (
-                inv.invoiceNumber.toLowerCase().includes(q) ||
-                inv.customerName.toLowerCase().includes(q)
+                num.toLowerCase().includes(q) ||
+                name.toLowerCase().includes(q)
             ) {
                 searchResults.push({
                     id: inv.id,
                     type: 'invoice',
-                    title: `فاتورة مبيعات #${inv.invoiceNumber}`,
-                    subtitle: `العميل: ${inv.customerName} | القيمة: ${inv.amount}`,
+                    title: `فاتورة مبيعات #${num}`,
+                    subtitle: `العميل: ${name} | القيمة: ${amount}`,
                     link: '/sales',
                     icon: FileText
                 });
@@ -134,16 +138,20 @@ const GlobalSearch: React.FC<GlobalSearchProps> = ({ isMobile = false, onClose }
         });
 
         // 5. Purchases (Invoices)
-        purchases.forEach(pur => {
+        purchases.forEach((pur: any) => {
+            const num = pur.invoiceNumber || pur.bill_number || pur.billNumber || '';
+            const name = pur.supplierName || pur.supplier?.name || '';
+            const amount = pur.grandTotal || pur.grand_total || 0;
+
             if (
-                pur.invoiceNumber.toLowerCase().includes(q) ||
-                pur.supplierName.toLowerCase().includes(q)
+                num.toLowerCase().includes(q) ||
+                name.toLowerCase().includes(q)
             ) {
                 searchResults.push({
                     id: pur.id,
                     type: 'purchase',
-                    title: `فاتورة مشتريات #${pur.invoiceNumber}`,
-                    subtitle: `المورد: ${pur.supplierName} | القيمة: ${pur.grandTotal}`,
+                    title: `فاتورة مشتريات #${num}`,
+                    subtitle: `المورد: ${name} | القيمة: ${amount}`,
                     link: '/purchases',
                     icon: FileText
                 });

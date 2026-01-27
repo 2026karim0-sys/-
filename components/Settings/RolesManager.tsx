@@ -169,7 +169,7 @@ const RolesManager: React.FC = () => {
                 actions={
                     <button
                         onClick={() => setShowForm(true)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-white text-xs font-bold rounded-lg hover:bg-primary/90 transition-colors"
+                        className="flex items-center gap-1.5 px-3 py-1.5 btn-primary-dynamic text-xs font-bold rounded-lg transition-colors"
                     >
                         <Plus size={14} />
                         دور جديد
@@ -181,8 +181,8 @@ const RolesManager: React.FC = () => {
                         <div
                             key={role.id}
                             className={`p-4 rounded-2xl border-2 transition-all cursor-pointer ${selectedRole?.id === role.id
-                                    ? 'border-primary bg-primary/5'
-                                    : 'border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700'
+                                ? 'border-primary bg-primary/5'
+                                : 'border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:hover:border-slate-700 bg-white dark:bg-slate-900/50 shadow-soft'
                                 }`}
                             onClick={() => setSelectedRole(role)}
                         >
@@ -205,7 +205,7 @@ const RolesManager: React.FC = () => {
                                 </div>
 
                                 {role.isSystem && (
-                                    <span className="text-[10px] px-2 py-0.5 bg-gray-100 dark:bg-gray-800 rounded-full text-gray-500">
+                                    <span className="text-[10px] px-2 py-0.5 bg-slate-100 dark:bg-slate-800 rounded-full text-slate-500">
                                         نظام
                                     </span>
                                 )}
@@ -261,8 +261,8 @@ const RolesManager: React.FC = () => {
                     <div className="overflow-x-auto -mx-6 px-6">
                         <table className="w-full min-w-[600px]">
                             <thead>
-                                <tr className="border-b border-gray-100 dark:border-gray-800">
-                                    <th className="text-start text-xs font-bold text-gray-500 pb-3 w-40">
+                                <tr className="border-b border-slate-100 dark:border-slate-800">
+                                    <th className="text-start text-xs font-bold text-slate-500 pb-3 w-40">
                                         الوحدة
                                     </th>
                                     {ACTIONS.map((action) => (
@@ -284,8 +284,8 @@ const RolesManager: React.FC = () => {
                                             {ACTIONS.map((action) => (
                                                 <td key={action.id} className="text-center py-2.5">
                                                     <div className={`w-5 h-5 rounded mx-auto flex items-center justify-center ${perm.actions[action.id]
-                                                            ? 'bg-green-500 text-white'
-                                                            : 'bg-gray-200 dark:bg-gray-700 text-gray-400'
+                                                        ? 'bg-green-500 text-white'
+                                                        : 'bg-gray-200 dark:bg-gray-700 text-gray-400'
                                                         }`}>
                                                         {perm.actions[action.id] ? (
                                                             <Check size={12} />
@@ -415,8 +415,8 @@ const RolesManager: React.FC = () => {
                                                                     type="button"
                                                                     onClick={() => togglePermission(perm.module, action.id)}
                                                                     className={`w-5 h-5 rounded flex items-center justify-center transition-colors ${perm.actions[action.id]
-                                                                            ? 'bg-primary text-white'
-                                                                            : 'bg-gray-200 dark:bg-gray-700 text-gray-400 hover:bg-gray-300'
+                                                                        ? 'bg-primary text-white'
+                                                                        : 'bg-gray-200 dark:bg-gray-700 text-gray-400 hover:bg-gray-300'
                                                                         }`}
                                                                 >
                                                                     <Check size={10} />
@@ -428,8 +428,8 @@ const RolesManager: React.FC = () => {
                                                                 type="button"
                                                                 onClick={() => toggleAllForModule(perm.module, !allEnabled)}
                                                                 className={`w-5 h-5 rounded flex items-center justify-center transition-colors ${allEnabled
-                                                                        ? 'bg-green-500 text-white'
-                                                                        : 'bg-gray-200 dark:bg-gray-700 text-gray-400 hover:bg-gray-300'
+                                                                    ? 'bg-green-500 text-white'
+                                                                    : 'bg-gray-200 dark:bg-gray-700 text-gray-400 hover:bg-gray-300'
                                                                     }`}
                                                             >
                                                                 {allEnabled ? <Unlock size={10} /> : <Lock size={10} />}
@@ -453,7 +453,7 @@ const RolesManager: React.FC = () => {
                             </button>
                             <button
                                 onClick={handleSubmit}
-                                className="flex-1 px-4 py-2.5 bg-primary text-white rounded-xl text-sm font-bold hover:bg-primary/90 transition-colors"
+                                className="flex-1 px-4 py-2.5 btn-primary-dynamic rounded-xl text-sm font-bold transition-colors"
                             >
                                 {editingRole ? 'حفظ التعديلات' : 'إضافة الدور'}
                             </button>

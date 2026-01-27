@@ -13,7 +13,7 @@
 import { useCallback } from 'react';
 import { useSales } from '../context/SalesContext';
 import { useApp } from '../context/AppContext';
-import { useOrganization } from '../context/OrganizationContext';
+import { useCompany } from '../context/CompanyContext';
 import { AutoJournalService } from '../services/autoJournalService';
 import { validateSaleItems, SaleItemCalculation } from '../src/domain/sales/calculations';
 import { Sale } from '../types';
@@ -43,7 +43,7 @@ interface UseAddSaleResult {
 export const useAddSale = (): UseAddSaleResult => {
     const { addSale } = useSales();
     const { showNotification, user } = useApp();
-    const { company } = useOrganization();
+    const { activeCompany: company } = useCompany();
 
     const addSaleWithJournal = useCallback(async (
         sale: Sale,

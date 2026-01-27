@@ -8,7 +8,7 @@
  */
 
 import { supabase, generateUUID, getCurrentTimestamp, currentStorageMode } from '../lib/supabaseClient';
-import { UserRole, UserProfile, CompanyMembership } from '../types/organization';
+import { UserRole, UserProfile, CompanyMembership } from '../types/company';
 
 // Import from modular files
 import {

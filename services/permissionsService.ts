@@ -11,7 +11,7 @@ import {
     getRolePermissions,
     hasPermission as checkPermission
 } from '../types/permissions';
-import { UserRole } from '../types/organization';
+import { UserRole } from '../types/company';
 
 /**
  * خدمة الصلاحيات
@@ -87,7 +87,7 @@ export const PermissionsService = {
     /**
      * @deprecated
      */
-    initializeDefaultRoles: (organizationId: string) => {
+    initializeDefaultRoles: (companyId: string) => {
         return ROLES;
     },
 
@@ -98,7 +98,7 @@ export const PermissionsService = {
         return {
             id: userId,
             userId,
-            organizationId: 'default',
+            companyId: 'default',
             roleId: 'manager',
             branchId: 'main_branch',
             crossBranchPermissions: [],
@@ -126,7 +126,7 @@ export const PermissionsService = {
     addMember: (params: any) => ({
         id: 'default',
         userId: params.userId,
-        organizationId: params.organizationId,
+        companyId: params.companyId,
         roleId: params.roleId,
         branchId: params.branchId,
         crossBranchPermissions: [],

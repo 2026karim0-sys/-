@@ -9,7 +9,7 @@ export { SalesService } from './salesService';
 export { AccountingService } from './accountingService';
 export { ActivityLogger } from './activityLogger';
 export { SyncService } from './syncService';
-export { OrganizationService } from './organizationService';
+
 export { PermissionsService } from './permissionsService';
 export { DatabaseService } from './databaseService';
 

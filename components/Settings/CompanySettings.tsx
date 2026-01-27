@@ -78,15 +78,15 @@ const CompanySettings: React.FC = () => {
         <div className="space-y-6">
             {/* Company Selector */}
             {companies.length > 1 && (
-                <SettingsCard title="اختيار الشركة" icon={Building2} iconColor="text-blue-500">
+                <SettingsCard title="اختيار الشركة" icon={Building2} iconColor="text-primary-600">
                     <div className="flex flex-wrap gap-2">
                         {companies.map((company) => (
                             <button
                                 key={company.id}
                                 onClick={() => switchCompany(company.id)}
                                 className={`flex items-center gap-2 px-4 py-2 rounded-xl border-2 transition-all ${activeCompany?.id === company.id
-                                        ? 'border-primary bg-primary/5 text-primary'
-                                        : 'border-gray-200 dark:border-gray-700 hover:border-primary/50'
+                                    ? 'border-primary bg-primary/10 text-primary'
+                                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 text-slate-600 dark:text-slate-400 hover:border-primary/50'
                                     }`}
                             >
                                 <Building2 size={16} />
@@ -99,7 +99,7 @@ const CompanySettings: React.FC = () => {
 
                         <button
                             onClick={() => setShowAddModal(true)}
-                            className="flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-dashed border-gray-300 dark:border-gray-600 text-gray-500 hover:border-primary hover:text-primary transition-all"
+                            className="flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-primary hover:text-primary transition-all bg-transparent"
                         >
                             <Plus size={16} />
                             <span className="text-sm font-bold">إضافة شركة</span>
@@ -113,31 +113,15 @@ const CompanySettings: React.FC = () => {
                 title="بيانات الشركة"
                 description="المعلومات الأساسية التي ستظهر في الفواتير والتقارير"
                 icon={Building2}
-                iconColor="text-blue-500"
+                iconColor="text-primary-600"
                 actions={
-                    editMode ? (
-                        <div className="flex gap-2">
-                            <button
-                                onClick={() => setEditMode(false)}
-                                className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg"
-                            >
-                                <X size={18} />
-                            </button>
-                            <button
-                                onClick={handleSave}
-                                className="px-4 py-1.5 bg-primary text-white text-xs font-bold rounded-lg hover:bg-primary/90 transition-colors"
-                            >
-                                حفظ
-                            </button>
-                        </div>
-                    ) : (
-                        <button
-                            onClick={() => setEditMode(true)}
-                            className="p-2 text-gray-400 hover:text-primary rounded-lg transition-colors"
-                        >
-                            <Edit2 size={18} />
-                        </button>
-                    )
+                    <button
+                        onClick={handleSave}
+                        className="flex items-center gap-1.5 px-4 py-2 btn-primary-dynamic text-xs font-bold rounded-xl transition-all shadow-lg"
+                    >
+                        <Check size={16} />
+                        حفظ التغييرات
+                    </button>
                 }
             >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -145,7 +129,6 @@ const CompanySettings: React.FC = () => {
                         label="اسم الشركة"
                         value={formData.name || ''}
                         onChange={(val) => setFormData(prev => ({ ...prev, name: val }))}
-                        disabled={!editMode}
                         required
                     />
 
@@ -153,7 +136,6 @@ const CompanySettings: React.FC = () => {
                         label="الاسم بالإنجليزية"
                         value={formData.nameEn || ''}
                         onChange={(val) => setFormData(prev => ({ ...prev, nameEn: val }))}
-                        disabled={!editMode}
                         dir="ltr"
                     />
 
@@ -162,7 +144,6 @@ const CompanySettings: React.FC = () => {
                         value={formData.phone || ''}
                         onChange={(val) => setFormData(prev => ({ ...prev, phone: val }))}
                         icon={Phone}
-                        disabled={!editMode}
                         type="tel"
                         dir="ltr"
                     />
@@ -172,7 +153,6 @@ const CompanySettings: React.FC = () => {
                         value={formData.email || ''}
                         onChange={(val) => setFormData(prev => ({ ...prev, email: val }))}
                         icon={Mail}
-                        disabled={!editMode}
                         type="email"
                         dir="ltr"
                     />
@@ -182,7 +162,6 @@ const CompanySettings: React.FC = () => {
                         value={formData.website || ''}
                         onChange={(val) => setFormData(prev => ({ ...prev, website: val }))}
                         icon={Globe}
-                        disabled={!editMode}
                         type="url"
                         dir="ltr"
                         placeholder="https://example.com"
@@ -193,7 +172,6 @@ const CompanySettings: React.FC = () => {
                         value={formData.baseCurrency || 'YER'}
                         onChange={(val) => setFormData(prev => ({ ...prev, baseCurrency: val }))}
                         options={currencyOptions}
-                        disabled={!editMode}
                     />
 
                     <div className="md:col-span-2">
@@ -202,7 +180,28 @@ const CompanySettings: React.FC = () => {
                             value={formData.address || ''}
                             onChange={(val) => setFormData(prev => ({ ...prev, address: val }))}
                             icon={MapPin}
-                            disabled={!editMode}
+                        />
+                    </div>
+
+                    <SettingsInput
+                        label="المدينة"
+                        value={formData.city || ''}
+                        onChange={(val) => setFormData(prev => ({ ...prev, city: val }))}
+                    />
+
+                    <SettingsInput
+                        label="الدولة"
+                        value={formData.country || ''}
+                        onChange={(val) => setFormData(prev => ({ ...prev, country: val }))}
+                    />
+
+                    <div className="md:col-span-2">
+                        <SettingsInput
+                            label="رابط الشعار (URL)"
+                            value={formData.logo || ''}
+                            onChange={(val) => setFormData(prev => ({ ...prev, logo: val }))}
+                            dir="ltr"
+                            placeholder="https://example.com/logo.png"
                         />
                     </div>
                 </div>
@@ -214,13 +213,20 @@ const CompanySettings: React.FC = () => {
                 description="معلومات التسجيل الرسمية"
                 icon={FileText}
                 iconColor="text-green-500"
+                actions={
+                    <button
+                        onClick={handleSave}
+                        className="px-3 py-1.5 text-primary text-xs font-bold hover:bg-primary/5 rounded-lg transition-colors"
+                    >
+                        حفظ
+                    </button>
+                }
             >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <SettingsInput
                         label="الرقم الضريبي"
                         value={formData.taxNumber || ''}
                         onChange={(val) => setFormData(prev => ({ ...prev, taxNumber: val }))}
-                        disabled={!editMode}
                         dir="ltr"
                         placeholder="مثال: 300000000000003"
                     />
@@ -229,7 +235,6 @@ const CompanySettings: React.FC = () => {
                         label="السجل التجاري"
                         value={formData.commercialRegister || ''}
                         onChange={(val) => setFormData(prev => ({ ...prev, commercialRegister: val }))}
-                        disabled={!editMode}
                         dir="ltr"
                     />
                 </div>
@@ -243,7 +248,7 @@ const CompanySettings: React.FC = () => {
                     icon={Building2}
                     iconColor="text-purple-500"
                 >
-                    <div className="divide-y divide-gray-100 dark:divide-gray-800">
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800/50">
                         {companies.map((company) => (
                             <div
                                 key={company.id}
@@ -251,13 +256,13 @@ const CompanySettings: React.FC = () => {
                             >
                                 <div className="flex items-center gap-3">
                                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${activeCompany?.id === company.id
-                                            ? 'bg-primary/10 text-primary'
-                                            : 'bg-gray-100 dark:bg-gray-800 text-gray-500'
+                                        ? 'bg-primary/10 text-primary'
+                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
                                         }`}>
                                         <Building2 size={18} />
                                     </div>
                                     <div>
-                                        <p className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                                        <p className="text-sm font-bold text-slate-900 dark:text-white">
                                             {company.name}
                                         </p>
                                         <p className="text-[10px] text-gray-500">

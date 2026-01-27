@@ -87,10 +87,14 @@ const ItemFormModal: React.FC<ItemFormModalProps> = ({
     initialData
 }) => {
     // Context
-    const { categories, addCategory, inventory } = useInventory();
+    const { categories, addCategory, inventory, brands, productTypes } = useInventory();
 
     // State
-    const [formData, setFormData] = useState<FormData>(DEFAULT_FORM);
+    const [formData, setFormData] = useState<FormData & { brand_id: string; type_id: string }>({
+        ...DEFAULT_FORM,
+        brand_id: '',
+        type_id: ''
+    });
     const [nameError, setNameError] = useState('');
     const [showAddCategory, setShowAddCategory] = useState(false);
     const [newCategoryName, setNewCategoryName] = useState('');
@@ -100,15 +104,14 @@ const ItemFormModal: React.FC<ItemFormModalProps> = ({
     let fieldIndex = 0;
 
     // =========================================================================
-    // Computed Values - الاقتراحات من المنتجات السابقة
+    // Computed Values
     // =========================================================================
 
     const suggestions = useMemo(() => {
         const items = inventory || [];
         return {
             names: [...new Set(items.map(i => i.name).filter(Boolean))],
-            itemNumbers: [...new Set(items.map(i => (i as any).item_number).filter(Boolean))],
-            manufacturers: [...new Set(items.map(i => (i as any).manufacturer).filter(Boolean))],
+            itemNumbers: [...new Set(items.map(i => (i as any).itemNumber).filter(Boolean))], // Updated to itemNumber
             sizes: [...new Set(items.map(i => (i as any).size).filter(Boolean))],
         };
     }, [inventory]);
@@ -122,22 +125,20 @@ const ItemFormModal: React.FC<ItemFormModalProps> = ({
         return `SKU-${String(nextNumber).padStart(3, '0')}`;
     }, [inventory]);
 
-    const updateField = (field: keyof FormData, value: string | boolean) => {
+    const updateField = (field: string, value: string | boolean) => {
         setFormData(prev => ({ ...prev, [field]: value }));
 
-        // Clear name error when typing
         if (field === 'name') {
             setNameError('');
         }
     };
 
     const validateName = (name: string): boolean => {
-        if (!name.trim()) return true; // Empty is handled by submit button
+        if (!name.trim()) return true;
 
         const existingNames = (inventory || []).map(i => (i.name || '').toLowerCase());
         const isDuplicate = existingNames.includes(name.toLowerCase().trim());
 
-        // Allow same name if editing the same product
         if (initialData && (initialData.name || '').toLowerCase() === name.toLowerCase().trim()) {
             return true;
         }
@@ -148,24 +149,6 @@ const ItemFormModal: React.FC<ItemFormModalProps> = ({
         }
 
         return true;
-    };
-
-    // =========================================================================
-    // Keyboard Navigation
-    // =========================================================================
-
-    const handleKeyDown = (e: React.KeyboardEvent, currentIndex: number) => {
-        if (e.key === 'ArrowDown' || e.key === 'Enter') {
-            e.preventDefault();
-            const nextIndex = currentIndex + 1;
-            inputRefs.current[nextIndex]?.focus();
-        } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            const prevIndex = currentIndex - 1;
-            if (prevIndex >= 0) {
-                inputRefs.current[prevIndex]?.focus();
-            }
-        }
     };
 
     // =========================================================================
@@ -180,23 +163,31 @@ const ItemFormModal: React.FC<ItemFormModalProps> = ({
         if (initialData) {
             setFormData({
                 name: initialData.name || '',
-                itemNumber: initialData.sku || '',
+                itemNumber: initialData.part_number || initialData.itemNumber || '', // Prefer part_number
                 sku: initialData.sku || '',
-                item_number: (initialData as any).item_number || '',
-                manufacturer: (initialData as any).manufacturer || '',
-                category_id: initialData.category_id || '',
+                item_number: '', // Deprecated in UI in favor of itemNumber (Part Number)
+                manufacturer: initialData.manufacturer || '',
+                category_id: (initialData as any).category_id || '', // Need to map back from category name if possible, or use ID if available
+                brand_id: initialData.brand_id || '',
+                type_id: initialData.type_id || '',
                 quantity: initialData.quantity?.toString() || '',
-                minQuantity: initialData.min_quantity?.toString() || '',
-                costPrice: initialData.cost_price?.toString() || '',
-                salePrice: initialData.sale_price?.toString() || '',
-                specifications: initialData.description || '',
-                size: (initialData as any).size || '',
-                images: initialData.image_url ? [initialData.image_url] : ((initialData as any).images || []),
-                track_stock: initialData.track_inventory ?? true,
+                minQuantity: initialData.minQuantity?.toString() || '',
+                costPrice: initialData.costPrice?.toString() || '',
+                salePrice: initialData.salePrice?.toString() || '',
+                specifications: initialData.specifications || '',
+                size: initialData.size || '',
+                images: initialData.images || [],
+                track_stock: true,
             });
         } else {
             const autoSKU = generateNextSKU();
-            setFormData({ ...DEFAULT_FORM, sku: autoSKU, itemNumber: autoSKU });
+            setFormData({
+                ...DEFAULT_FORM,
+                sku: autoSKU,
+                itemNumber: '', // Empty for new part number
+                brand_id: '',
+                type_id: ''
+            });
         }
     }, [initialData, isOpen, generateNextSKU]);
 
@@ -222,38 +213,49 @@ const ItemFormModal: React.FC<ItemFormModalProps> = ({
         }
     };
 
-    const handleSubmit = async () => {
-        // Validate name
-        if (!validateName(formData.name)) {
-            return;
+    const handleKeyDown = (e: React.KeyboardEvent, index: number) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const nextInput = inputRefs.current[index + 1];
+            if (nextInput) {
+                nextInput.focus();
+            }
         }
+    };
 
-        const descriptionParts = [
-            formData.specifications,
-            formData.manufacturer ? `Manufacturer: ${formData.manufacturer}` : '',
-            formData.size ? `Size: ${formData.size}` : '',
-            formData.item_number ? `Item No: ${formData.item_number}` : ''
-        ].filter(Boolean).join('\n');
+    const handleSubmit = async () => {
+        if (!validateName(formData.name)) return;
+
+        // Auto-generate Part Number if empty
+        const finalPartNumber = formData.itemNumber || formData.sku;
 
         const productData = {
+            name: formData.name,
             name_ar: formData.name,
-            name_en: formData.name, // Optional, but good to have
-            sku: formData.itemNumber || formData.sku,
-            // item_number, manufacturer, size replaced by description
+            sku: formData.sku,
+            itemNumber: finalPartNumber, // Sent as part_number
+            part_number: finalPartNumber,
+
             category_id: formData.category_id,
+            brand_id: formData.brand_id,
+            type_id: formData.type_id,
+
             cost_price: parseFloat(formData.costPrice) || 0,
             sale_price: parseFloat(formData.salePrice) || 0,
-            description: descriptionParts,
+
+            specifications_json: {
+                size: formData.size,
+                description: formData.specifications
+                // Can add more dynamic specs here later
+            },
+            description: formData.specifications, // Legacy fallback
+
             image_url: formData.images[0] || '',
-            // images: removed
             track_inventory: formData.track_stock,
-            is_active: true,
             min_quantity: parseFloat(formData.minQuantity) || 0,
         };
 
-        // Pass to parent and wait (parent handles closing)
         await onSave(productData as any);
-        // We don't close here anymore, parent does it on success
     };
 
     // =========================================================================
@@ -264,7 +266,7 @@ const ItemFormModal: React.FC<ItemFormModalProps> = ({
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title={initialData ? "تعديل بيانات الصنف" : "إضافة صنف جديد"}
+            title={initialData ? "تعديل بيانات الصنف" : "إضافة صنف جديد (قطع غيار)"}
             size="lg"
         >
             <div className="space-y-6">
@@ -315,7 +317,7 @@ const ItemFormModal: React.FC<ItemFormModalProps> = ({
                                 className="flex items-center gap-2 px-4 py-3 bg-primary/10 hover:bg-primary/20 text-primary rounded-xl font-bold text-xs transition-colors"
                             >
                                 <Plus size={16} />
-                                إضافة نوع جديد
+                                إضافة فئة جديدة
                             </button>
                         )}
                     </div>
@@ -324,9 +326,23 @@ const ItemFormModal: React.FC<ItemFormModalProps> = ({
                 {/* ===== الحقول الأساسية ===== */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 
-                    {/* اسم الصنف - مع التحقق من التكرار */}
+                    {/* رقم القطعة (Part Number) - أهم حقل */}
+                    <div className="col-span-2">
+                        <SearchableInput
+                            label="رقم القطعة (Part Number)"
+                            value={formData.itemNumber}
+                            suggestions={suggestions.itemNumbers} // Now suggests Part Numbers
+                            onChange={v => updateField('itemNumber', v)}
+                            inputRef={el => { inputRefs.current[fieldIndex] = el; }}
+                            onKeyDown={e => handleKeyDown(e, fieldIndex++)}
+                            placeholder="رقم القطعة المصنعي (مثال: 123-456-789)"
+                            autoFocus
+                        />
+                    </div>
+
+                    {/* اسم الصنف */}
                     <SearchableInput
-                        label="اسم الصنف"
+                        label="اسم القطعة / الوصف المختصر"
                         value={formData.name}
                         suggestions={suggestions.names as string[]}
                         onChange={v => {
@@ -335,43 +351,51 @@ const ItemFormModal: React.FC<ItemFormModalProps> = ({
                         }}
                         inputRef={el => { inputRefs.current[fieldIndex] = el; }}
                         onKeyDown={e => handleKeyDown(e, fieldIndex++)}
-                        autoFocus
                         error={nameError}
                     />
 
-                    {/* رقم الصنف SKU */}
+                    {/* رقم الصنف SKU (Auto) */}
                     <SearchableInput
-                        label="رقم الصنف (SKU)"
-                        value={formData.itemNumber}
+                        label="الكود الداخلي (SKU)"
+                        value={formData.sku}
                         suggestions={[]}
-                        onChange={v => { updateField('itemNumber', v); updateField('sku', v); }}
+                        onChange={v => updateField('sku', v)}
                         inputRef={el => { inputRefs.current[fieldIndex] = el; }}
                         onKeyDown={e => handleKeyDown(e, fieldIndex++)}
-                        placeholder="سيتم التوليد تلقائياً"
+                        placeholder="تلقائي"
                         isAutoGenerated
                     />
 
-                    {/* رقم الصنف Item No */}
-                    <SearchableInput
-                        label="رقم الصنف (Item No)"
-                        value={formData.item_number}
-                        suggestions={suggestions.itemNumbers}
-                        onChange={v => updateField('item_number', v)}
-                        inputRef={el => { inputRefs.current[fieldIndex] = el; }}
-                        onKeyDown={e => handleKeyDown(e, fieldIndex++)}
-                        placeholder="مثال: 100-200"
-                    />
+                    {/* الشركة الصانعة (Brand) - تحويل إلى Select */}
+                    <div>
+                        <label className="text-[9px] font-black text-gray-400 uppercase mb-1 block">الشركة الصانعة (Brand)</label>
+                        <select
+                            className="w-full p-3 rounded-xl border border-gray-100 dark:border-gray-800 dark:bg-gray-800 dark:text-white font-bold text-xs focus:ring-2 focus:ring-primary/50 outline-none"
+                            value={formData.brand_id}
+                            onChange={(e) => updateField('brand_id', e.target.value)}
+                        >
+                            <option value="">اختر الشركة الصانعة</option>
+                            {brands.map(b => (
+                                <option key={b.id} value={b.id}>{b.name}</option>
+                            ))}
+                        </select>
+                        {/* Fallback for adding new brand later if needed */}
+                    </div>
 
-                    {/* الماركة */}
-                    <SearchableInput
-                        label="الشركة الصانعة / الماركة"
-                        value={formData.manufacturer}
-                        suggestions={suggestions.manufacturers}
-                        onChange={v => updateField('manufacturer', v)}
-                        inputRef={el => { inputRefs.current[fieldIndex] = el; }}
-                        onKeyDown={e => handleKeyDown(e, fieldIndex++)}
-                        placeholder="مثال: Toyota, Samsung"
-                    />
+                    {/* نوع المنتج (Product Type) */}
+                    <div>
+                        <label className="text-[9px] font-black text-gray-400 uppercase mb-1 block">نوع المنتج</label>
+                        <select
+                            className="w-full p-3 rounded-xl border border-gray-100 dark:border-gray-800 dark:bg-gray-800 dark:text-white font-bold text-xs focus:ring-2 focus:ring-primary/50 outline-none"
+                            value={formData.type_id}
+                            onChange={(e) => updateField('type_id', e.target.value)}
+                        >
+                            <option value="">اختر النوع (بطارية، زيت...)</option>
+                            {productTypes.map(t => (
+                                <option key={t.id} value={t.id}>{t.name}</option>
+                            ))}
+                        </select>
+                    </div>
 
                     {/* الفئة - قابلة للبحث */}
                     <SearchableCategory
@@ -385,29 +409,28 @@ const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
                     {/* المقاس */}
                     <SearchableInput
-                        label="المقاس"
+                        label="المقاس / الحجم"
                         value={formData.size}
                         suggestions={suggestions.sizes}
                         onChange={v => updateField('size', v)}
                         inputRef={el => { inputRefs.current[fieldIndex] = el; }}
                         onKeyDown={e => handleKeyDown(e, fieldIndex++)}
-                        placeholder="مثال: XL, 42, 250ml"
+                        placeholder="مثال: 60Ah, 5W-30"
                     />
                 </div>
 
                 {/* ===== المواصفات ===== */}
                 <FormTextarea
-                    label="المواصفات"
+                    label="المواصفات الفنية / ملاحظات"
                     value={formData.specifications}
                     onChange={v => updateField('specifications', v)}
                     inputRef={el => { inputRefs.current[fieldIndex] = el; }}
                     onKeyDown={e => {
-                        if (e.ctrlKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-                            handleKeyDown(e, fieldIndex);
-                        }
+                        // Simple bypass for legacy handler signature mismatch in strict mode
+                        if (e.ctrlKey) handleKeyDown(e, fieldIndex);
                         fieldIndex++;
                     }}
-                    placeholder="أدخل مواصفات المنتج التفصيلية..."
+                    placeholder="الفولت، الأمبير، المادة، أي تفاصيل فنية أخرى..."
                 />
 
                 {/* ===== الأسعار والكميات ===== */}
@@ -419,7 +442,7 @@ const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     inputRefs={inputRefs}
                     startIndex={fieldIndex}
                     onChange={(field, value) => updateField(field as keyof FormData, value)}
-                    onKeyDown={handleKeyDown}
+                    onKeyDown={e => handleKeyDown(e, 0)} // Reset cycle or pass dummy index
                 />
 
                 {/* ===== زر الحفظ ===== */}
@@ -430,7 +453,7 @@ const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     onClick={handleSubmit}
                     disabled={!formData.name || !!nameError}
                 >
-                    حفظ بيانات الصنف
+                    حفظ المنتج
                 </Button>
             </div>
         </Modal>

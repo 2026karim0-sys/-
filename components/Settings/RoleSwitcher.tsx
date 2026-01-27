@@ -7,7 +7,7 @@ import React from 'react';
 import { useUser } from '../../context/app/UserContext';
 import { useApp } from '../../context/AppContext';
 import { Shield, User, Calculator, UserCircle } from 'lucide-react';
-import { UserRole } from '../../types/organization';
+import { UserRole } from '../../types/company';
 
 const RoleSwitcher: React.FC = () => {
     const { userRole, setUserRole, roleName, availableRoles } = useUser();

@@ -12,8 +12,9 @@ import { InventoryProvider } from './context/InventoryContext';
 import { PurchasesProvider } from './context/PurchasesContext';
 import { SalesProvider } from './context/SalesContext';
 import { VouchersProvider } from './context/VouchersContext';
+import { AccountingProvider } from './context/AccountingContext';
+import { ReferenceDataProvider } from './context/ReferenceDataContext'; // New Provider
 
-import { OrganizationProvider } from './context/OrganizationContext';
 import { SyncProvider } from './context/SyncContext';
 import { PrivacyProvider } from './components/Common/PrivacyToggle';
 import MainLayout from './components/Layout/MainLayout';
@@ -56,16 +57,16 @@ const App: React.FC = () => {
         <NotificationProvider>
           <UserProvider>
             <AppProvider>
-              <>
-                <OrganizationProvider>
-                  <CompanyProvider> {/* New Context */}
-                    <SyncProvider>
-                      <SettingsProvider>
-                        <FinanceProvider>
-                          <InventoryProvider>
-                            <PurchasesProvider>
-                              <SalesProvider>
-                                <VouchersProvider>
+              <CompanyProvider>
+                <ReferenceDataProvider>
+                  <SettingsProvider>
+                    <FinanceProvider>
+                      <InventoryProvider>
+                        <PurchasesProvider>
+                          <SalesProvider>
+                            <VouchersProvider>
+                              <AccountingProvider>
+                                <SyncProvider>
                                   <PrivacyProvider>
                                     <HashRouter>
                                       <Routes>
@@ -154,21 +155,22 @@ const App: React.FC = () => {
                                       </Routes>
                                     </HashRouter>
                                   </PrivacyProvider>
-                                </VouchersProvider>
-                              </SalesProvider>
-                            </PurchasesProvider>
-                          </InventoryProvider>
-                        </FinanceProvider>
-                      </SettingsProvider>
-                    </SyncProvider>
-                  </CompanyProvider>
-                </OrganizationProvider>
-              </>
+                                </SyncProvider>
+                              </AccountingProvider>
+                            </VouchersProvider>
+                          </SalesProvider>
+                        </PurchasesProvider>
+                      </InventoryProvider>
+                    </FinanceProvider>
+                  </SettingsProvider>
+                </ReferenceDataProvider>
+              </CompanyProvider>
+
             </AppProvider>
           </UserProvider>
         </NotificationProvider>
       </ThemeProvider>
-    </ErrorBoundary>
+    </ErrorBoundary >
   );
 };
 

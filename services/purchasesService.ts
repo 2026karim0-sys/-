@@ -31,23 +31,55 @@ export const PurchasesService = {
         const from = (page - 1) * limit;
         const to = from + limit - 1;
 
+        try {
+            // Try with joins first
+            const { data, error, count } = await supabase
+                .from('purchases')
+                .select(`
+                    *,
+                    supplier:partners!supplier_id(name, name_ar),
+                    warehouse:warehouses(name)
+                `, { count: 'exact' })
+                .eq('company_id', companyId)
+                .order('date', { ascending: false })
+                .range(from, to);
+
+            if (error) {
+                console.warn('⚠️ Purchases query with joins failed, trying simpler query:', error.message);
+                return this.getPurchasesSimple(companyId, page, limit);
+            }
+
+            return { data: data as unknown as Purchase[], count: count || 0 };
+        } catch (err) {
+            console.error('Error fetching purchases:', err);
+            return this.getPurchasesSimple(companyId, page, limit);
+        }
+    },
+
+    /**
+     * جلب المشتريات بدون joins (fallback)
+     */
+    async getPurchasesSimple(companyId: string, page = 1, limit = 50): Promise<{ data: Purchase[], count: number }> {
+        const from = (page - 1) * limit;
+        const to = from + limit - 1;
+
         const { data, error, count } = await supabase
             .from('purchases')
-            .select(`
-                *,
-                supplier:partners(name),
-                warehouse:warehouses(name)
-            `, { count: 'exact' })
+            .select('*', { count: 'exact' })
             .eq('company_id', companyId)
             .order('date', { ascending: false })
             .range(from, to);
 
         if (error) {
-            console.error('Error fetching purchases:', error);
-            throw error;
+            console.error('Error fetching purchases (simple):', error);
+            return { data: [], count: 0 };
         }
 
-        return { data: data as unknown as Purchase[], count: count || 0 };
+        // Map without supplier name (will show 'مورد' as fallback)
+        return {
+            data: (data || []).map(p => ({ ...p, supplier: { name: 'مورد' } })) as unknown as Purchase[],
+            count: count || 0
+        };
     },
 
     /**
@@ -69,6 +101,10 @@ export const PurchasesService = {
             console.error(`Error fetching purchase ${id}:`, error);
             return null;
         }
+        if (data) {
+            // const itemCount = (data as any).items?.length || 0;
+            // console.log(`DEBUG: Loaded Purchase ${id} with ${itemCount} items.`);
+        }
         return data as unknown as Purchase;
     },
 
@@ -87,33 +123,42 @@ export const PurchasesService = {
         if (!context.companyId) throw new Error('Company ID is required');
 
         // Prepare Header Payload
+        // Prepare Header Payload (Explicit mapping to prevent "column does not exist" errors)
         const payload = {
-            ...purchaseData,
             company_id: context.companyId,
             created_by: context.userId,
-            // Defaults
+
             bill_number: purchaseData.bill_number || `PUR-${Date.now()}`,
             date: purchaseData.date || new Date().toISOString().split('T')[0],
-            // Fix: Map 'completed' to allowed DB status 'received' (as per check constraint)
-            status: (purchaseData.status === 'completed' ? 'received' : purchaseData.status) || 'draft',
-            payment_method: purchaseData.payment_method || 'credit',
+            due_date: purchaseData.due_date || null,
+            supplier_id: purchaseData.supplier_id || null,
+            warehouse_id: purchaseData.warehouse_id || null,
+            branch_id: (purchaseData as any).branch_id || null,
             currency_code: purchaseData.currency_code || 'SAR',
             exchange_rate: purchaseData.exchange_rate || 1,
+
+            status: (purchaseData.status === 'completed' ? 'received' : purchaseData.status) || 'draft',
+            payment_method: purchaseData.payment_method || 'credit',
+            supplier_invoice_ref: purchaseData.supplier_invoice_ref || null,
+            notes: purchaseData.notes || null,
+
+            // Financials
             subtotal: purchaseData.subtotal || 0,
             tax_total: purchaseData.tax_total || 0,
             grand_total: purchaseData.grand_total || 0,
             paid_amount: purchaseData.paid_amount || 0,
-            // Sanitize UUIDs (Empty strings cause 400 Bad Request)
-            supplier_id: purchaseData.supplier_id || null,
-            warehouse_id: purchaseData.warehouse_id || null
-        };
+            // Explicitly include discount_total to be sure (it exists in schema)
+            discount_total: purchaseData.discount_total || 0,
+
+            // Generated columns (do not send): remaining_amount
+        } as any;
 
         // 1. Insert Header
-        const { data: purchase, error: purchaseError } = await supabase
+        const { data: purchase, error: purchaseError } = await (supabase
             .from('purchases')
             .insert(payload)
             .select()
-            .single();
+            .single() as any);
 
         if (purchaseError || !purchase) {
             console.error('Error creating purchase header:', JSON.stringify(purchaseError, null, 2));
@@ -122,28 +167,54 @@ export const PurchasesService = {
             throw purchaseError;
         }
 
-        // 2. Insert Items
         if (itemsData.length > 0) {
-            const itemsWithPurchaseId = itemsData.map(item => ({
-                ...item,
-                purchase_id: purchase.id,
-                // Ensure item defaults
-                quantity: item.quantity || 1,
-                cost_price: item.cost_price || 0,
-                discount_amount: item.discount_amount || 0, // Now a normal column
-                // Generated columns: total, tax_amount (automatically calculated by DB)
-            }));
+            console.log('📦 Service: Preparing items for insertion...', itemsData.length);
 
-            const { error: itemsError } = await supabase
+
+
+
+            const itemsWithPurchaseId = itemsData.map((item, index) => {
+                // Validation
+                if (!item.product_name) {
+                    console.warn(`Product name missing for item at index ${index}`);
+                }
+
+                return {
+                    purchase_id: purchase.id,
+                    company_id: context.companyId,
+                    product_id: item.product_id || null, // Allow null for non-product items if supported
+                    product_name: item.product_name || 'بند غير معروف',
+                    quantity: Number(item.quantity) || 1,
+                    unit_price: Number(item.unit_price) || 0,
+                    tax_rate: Number(item.tax_rate) || 15.0,
+                    tax_amount: 0, // Let generated column or trigger handle it? No, explicit insert safer if logic exists
+                    total: 0 // Will be calculated by trigger or generated column
+                };
+            });
+
+            console.log('📦 Service: Inserting items payload:', itemsWithPurchaseId);
+
+            const { data: insertedItems, error: itemsError } = await supabase
                 .from('purchase_items')
-                .insert(itemsWithPurchaseId);
+                .insert(itemsWithPurchaseId)
+                .select();
 
             if (itemsError) {
-                console.error('Error creating purchase items:', itemsError);
-                // Rollback attempts could go here
+                console.error('❌ Error creating purchase items:', JSON.stringify(itemsError, null, 2));
+
+
+
+                // Attempt to cleanup header to avoid orphan records
                 await supabase.from('purchases').delete().eq('id', purchase.id);
-                throw itemsError;
+                console.info('🧹 Rolled back orphan purchase header.');
+
+                throw new Error(`Failed to save items: ${itemsError.message}`);
             }
+
+
+            console.log('✅ Items inserted successfully:', insertedItems?.length);
+        } else {
+            console.warn('⚠️ Service: No items provided to createPurchase');
         }
 
         // 3. Log Activity
@@ -155,10 +226,10 @@ export const PurchasesService = {
                 entityName: `فاتورة شراء ${purchase.bill_number}`,
                 userId: context.userId,
                 userName: 'System', // Fallback
-                organizationId: context.companyId,
+                organizationId: context.companyId as any,
                 branchId: purchase.warehouse_id || '',
-                newData: { purchase, itemsCount: itemsData.length }
-            });
+                newData: { purchase, itemsCount: itemsData.length } as any
+            } as any);
         } catch (e) {
             console.warn('Failed to log activity:', e);
         }

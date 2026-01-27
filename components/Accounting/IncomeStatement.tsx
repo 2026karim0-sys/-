@@ -7,8 +7,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { useOrganization } from '../../context/OrganizationContext';
-import { AccountingService } from '../../services/accountingService';
+import { useCompany } from '../../context/CompanyContext';
+import { reportsService } from '../../services/reportsService';
 // Removed invalid import from src/domain
 import Button from '../UI/Button';
 import { Printer, FileDown } from 'lucide-react';
@@ -53,7 +53,7 @@ const calculateIncomeStatement = (data: any[]): IncomeStatementResult => {
 
 const IncomeStatement: React.FC = () => {
     const { t } = useApp();
-    const { company } = useOrganization();
+    const { activeCompany: company } = useCompany();
 
     // State
     const [loading, setLoading] = useState(false);
@@ -70,7 +70,7 @@ const IncomeStatement: React.FC = () => {
 
         try {
             // جلب البيانات من الخدمة
-            const result = await AccountingService.getTrialBalance(company.id);
+            const result = await reportsService.getTrialBalance(company.id);
 
             // ✅ تحويل البيانات من قاعدة البيانات (TrialBalanceRow) إلى نموذج النطاق (TrialBalanceItem)
             const mappedData: any[] = result.map(row => ({

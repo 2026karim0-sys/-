@@ -3,46 +3,15 @@
  * يوحد العملاء والموردين في جدول واحد
  */
 
-import { supabase, generateUUID, getCurrentTimestamp } from '../lib/supabaseClient';
+import { supabase } from '../lib/supabaseClient';
 import { companyService } from './companyService';
-
-// DB CHECK constraint: type = ANY (ARRAY['supplier', 'customer'])
-export type PartnerType = 'customer' | 'supplier';
-
-export interface BusinessPartner {
-    id: string;
-    company_id: string;
-    code?: string;
-    name: string;
-    name_en?: string;
-    email?: string;
-    phone?: string;
-    mobile?: string;
-    address?: string;
-    city?: string;
-    country?: string;
-    type: PartnerType; // DB field name is 'type', not 'partner_type'
-    category?: string;
-    currency?: string;
-    credit_limit?: number;
-    payment_terms?: number;
-    tax_number?: string;
-    balance?: number;
-    is_active?: boolean;
-    is_general?: boolean;
-    cash_only?: boolean;
-    notes?: string;
-    created_at?: string;
-}
-
-export type PartnerInsert = Omit<BusinessPartner, 'id' | 'created_at' | 'balance'>;
-export type PartnerUpdate = Partial<PartnerInsert>;
+import type { Partner, Insert, Update, PartyType } from '../types/supabase-helpers';
 
 export const businessPartnersService = {
     /**
      * جلب جميع الشركاء
      */
-    async getAll(type?: PartnerType): Promise<BusinessPartner[]> {
+    async getAll(type?: PartyType): Promise<Partner[]> {
         try {
             const companyId = await companyService.getCompanyId();
             if (!companyId) return [];
@@ -54,7 +23,6 @@ export const businessPartnersService = {
                 .eq('is_active', true)
                 .order('name');
 
-            // DB uses 'type' field, not 'partner_type'
             if (type) {
                 query = query.eq('type', type);
             }
@@ -76,21 +44,21 @@ export const businessPartnersService = {
     /**
      * جلب العملاء فقط
      */
-    async getCustomers(): Promise<BusinessPartner[]> {
+    async getCustomers(): Promise<Partner[]> {
         return this.getAll('customer');
     },
 
     /**
      * جلب الموردين فقط
      */
-    async getSuppliers(): Promise<BusinessPartner[]> {
+    async getSuppliers(): Promise<Partner[]> {
         return this.getAll('supplier');
     },
 
     /**
      * جلب شريك واحد
      */
-    async getById(id: string): Promise<BusinessPartner | null> {
+    async getById(id: string): Promise<Partner | null> {
         try {
             const { data, error } = await (supabase as any)
                 .from('partners')
@@ -108,26 +76,29 @@ export const businessPartnersService = {
     /**
      * إنشاء شريك جديد
      */
-    async create(partner: PartnerInsert): Promise<BusinessPartner | null> {
+    async create(partner: Insert<Partner>): Promise<Partner | null> {
+        console.log('🚀 Creating partner:', partner);
         try {
             const companyId = await companyService.getCompanyId();
-            if (!companyId) return null;
+            if (!companyId) throw new Error('Company ID not found');
+
+            const payload = {
+                ...partner,
+                company_id: companyId,
+                type: partner.type || 'customer', // Default to customer if missing
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            };
 
             const { data, error } = await (supabase as any)
                 .from('partners')
-                .insert({
-                    id: generateUUID(),
-                    // company_id: companyId, // Included in partner object or will be merged
-                    ...partner,
-                    company_id: companyId, // Enforce it
-                    created_at: getCurrentTimestamp()
-                })
+                .insert(payload)
                 .select()
                 .single();
 
             if (error) {
                 console.error('Error creating partner:', error);
-                return null;
+                throw error;
             }
 
             return data;
@@ -140,13 +111,13 @@ export const businessPartnersService = {
     /**
      * تحديث شريك
      */
-    async update(id: string, updates: PartnerUpdate): Promise<BusinessPartner | null> {
+    async update(id: string, updates: Update<Partner>): Promise<Partner | null> {
         try {
             const { data, error } = await (supabase as any)
                 .from('partners')
                 .update({
                     ...updates,
-                    updated_at: getCurrentTimestamp()
+                    updated_at: new Date().toISOString()
                 })
                 .eq('id', id)
                 .select()
@@ -182,7 +153,7 @@ export const businessPartnersService = {
     /**
      * البحث عن شركاء
      */
-    async search(query: string, type?: PartnerType): Promise<BusinessPartner[]> {
+    async search(query: string, type?: PartyType): Promise<Partner[]> {
         try {
             const companyId = await companyService.getCompanyId();
             if (!companyId) return [];
@@ -196,7 +167,7 @@ export const businessPartnersService = {
                 .limit(20);
 
             if (type) {
-                dbQuery = dbQuery.eq('partner_type', type);
+                dbQuery = dbQuery.eq('type', type);
             }
 
             const { data, error } = await dbQuery;

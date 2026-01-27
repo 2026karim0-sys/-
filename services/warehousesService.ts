@@ -4,7 +4,7 @@
  */
 
 import { supabase } from '../lib/supabaseClient';
-import type { Warehouse, StockMovement, InsertType } from '../types/supabase-helpers';
+import type { Warehouse, StockMovement, InsertType } from '../types/database';
 
 // Define temporary interface if InventoryStock is missing in helpers or use generic
 export interface InventoryStock {
@@ -47,13 +47,14 @@ export const warehousesService = {
     ): Promise<Warehouse | null> {
         try {
             // Map Input to DB Schema
+            // Map Input to DB Schema
             const dbPayload = {
                 company_id: companyId,
-                name_ar: warehouse.name,
-                name_en: warehouse.name, // Optional
+                name: warehouse.name, // CORRECTED: name instead of name_ar
+                name_en: warehouse.name_en || warehouse.name,
                 address: warehouse.address || warehouse.location,
                 is_active: warehouse.is_active !== false,
-                // contact_number, manager removed as they don't exist in schema
+                // branch_id: optional now
             };
 
             const { data, error } = await (supabase as any)
@@ -164,7 +165,7 @@ export const warehousesService = {
      */
     async recordMovement(
         companyId: string,
-        movement: Omit<InsertType<'stock_movements'>, 'company_id'>
+        movement: Omit<InsertType<StockMovement>, 'company_id'>
     ): Promise<StockMovement | null> {
         try {
             const movementPayload = {
@@ -198,14 +199,17 @@ export const warehousesService = {
 
             const currentQty = currentStock?.quantity || 0;
             // Calculate new quantity based on movement type logic
-            // In stock_movements, usually quantity is absolute, and type defines operator
-            // But here let's assume valid signed quantity or handle types:
+            // Calculate new quantity based on movement type logic
             let change = movement.quantity;
-            if (movement.movement_type === 'out') change = -Math.abs(change);
-            else if (movement.movement_type === 'in') change = Math.abs(change);
+            const type = movement.movement_type;
 
-            // If movement.quantity is already signed correctly by caller, just add.
-            // But standard UI sends positive numbers.
+            // Define negative movement types
+            const negativeTypes = ['sale', 'purchase_return', 'adjustment_out', 'transfer_out', 'damage', 'expired'];
+            if (negativeTypes.includes(type)) {
+                change = -Math.abs(change);
+            } else {
+                change = Math.abs(change);
+            }
 
             const newQuantity = currentQty + change;
 

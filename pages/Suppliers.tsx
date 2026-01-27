@@ -2,7 +2,7 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { usePurchases } from '../context/PurchasesContext';
-import { useFinance } from '../context/FinanceContext';
+import { useFinanceSafe } from '../context/FinanceContext';
 import { useInventory } from '../context/InventoryContext';
 import DataGrid from '../components/Grid/DataGrid';
 import Button from '../components/UI/Button';
@@ -20,7 +20,7 @@ import LoadingScreen from '../components/Common/LoadingScreen';
 const Suppliers: React.FC = () => {
   const { showNotification, t } = useApp();
   const { suppliers, addSupplier, updateSupplier, deleteSupplier, loading } = usePurchases();
-  const { transactions } = useFinance();
+  const { transactions } = useFinanceSafe();
   const { categories, addCategory } = useInventory();
 
   // Loading Guard
@@ -129,7 +129,7 @@ const Suppliers: React.FC = () => {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`px-6 py-2.5 text-[10px] font-black flex items-center gap-2 transition-all ${activeTab === tab.id ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'text-slate-500 hover:text-primary hover:bg-slate-50 dark:hover:bg-slate-800'
+              className={`px-6 py-2.5 text-[10px] font-black flex items-center gap-2 transition-all ${activeTab === tab.id ? 'active-tab-dynamic scale-[1.02]' : 'text-slate-500 hover:text-primary hover:bg-slate-50 dark:hover:bg-slate-800'
                 }`}
             >
               <tab.icon size={14} /> {tab.label}
@@ -152,7 +152,7 @@ const Suppliers: React.FC = () => {
           {activeTab === 'categories' ? (
             <Button variant="secondary" icon={<Settings2 size={16} />} onClick={() => setIsCatManagerOpen(true)}>إدارة التصنيفات</Button>
           ) : (
-            <Button variant="primary" icon={<Plus size={16} />} onClick={() => { setEditingSupplier(null); setIsFormOpen(true); }}>
+            <Button variant="primary" icon={<Plus size={16} />} onClick={() => { setEditingSupplier(null); setIsFormOpen(true); }} className="btn-primary-dynamic">
               إضافة مورد جديد
             </Button>
           )}

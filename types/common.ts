@@ -48,5 +48,6 @@ export interface User {
     isActive: boolean;
     lastLogin?: string;
     permissions?: string[];
+    created_at?: string;
 }
 

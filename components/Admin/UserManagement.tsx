@@ -8,7 +8,7 @@ import { Users, Plus, Edit2, Trash2, UserCheck, UserX, Save, X } from 'lucide-re
 import { useUser } from '../../context/app/UserContext';
 import { companyService, UserProfile } from '../../services/companyService';
 import { profileService } from '../../services/profileService';
-import { UserRole, ROLE_NAMES } from '../../types/organization';
+import { UserRole, ROLE_NAMES } from '../../types/company';
 
 interface UserFormData {
     name: string;

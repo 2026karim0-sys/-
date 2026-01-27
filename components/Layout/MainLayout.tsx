@@ -128,8 +128,8 @@ const MainLayout: React.FC = () => {
       className={`
       flex h-screen overflow-hidden transition-colors duration-500
       ${theme === 'light'
-          ? 'bg-[#faf8f5]'
-          : 'bg-gradient-to-br from-slate-950 via-indigo-950/80 to-slate-950'
+          ? 'bg-slate-50'
+          : 'bg-slate-950'
         }
     `}>
       {/* Enhanced Notifications Portal */}
@@ -244,8 +244,8 @@ const MainLayout: React.FC = () => {
         <main className={`
           flex-1 overflow-y-auto p-3 sm:p-4 lg:p-10 pb-20 lg:pb-10 custom-scrollbar transition-colors duration-500
           ${theme === 'light'
-            ? 'bg-gradient-to-b from-[#faf8f5] to-[#f5f1ea]'
-            : 'bg-gradient-to-b from-transparent via-indigo-950/20 to-slate-950/50'
+            ? 'bg-slate-50'
+            : 'bg-slate-950'
           }
         `}>
           <Outlet />

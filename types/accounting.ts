@@ -1,16 +1,15 @@
-/**
- * Accounting Types - أنواع المحاسبة
- * المتوافقة مع قاعدة البيانات الجديدة (Supabase)
- */
-
 import { Database } from './supabase-database';
+import {
+    Account as DBAccount,
+    AccountType as DBAccountType,
+    JournalEntry as DBJournalEntry,
+    JournalEntryLine as DBJournalEntryLine,
+    EntryStatus
+} from './database';
 
 // Base Types from Database
 type FiscalYearRow = Database['public']['Tables']['fiscal_years']['Row'];
-type AccountRow = Database['public']['Tables']['accounts']['Row'];
-type JournalEntryRow = Database['public']['Tables']['journal_entries']['Row'];
-type JournalEntryLineRow = Database['public']['Tables']['journal_entry_lines']['Row'];
-type AccountTypeRow = Database['public']['Tables']['account_types']['Row'];
+// Accounts are handled below
 
 // =================== السنوات المالية ===================
 
@@ -20,20 +19,27 @@ export interface FiscalYear extends FiscalYearRow {
 
 // =================== أنواع الحسابات ===================
 
-export type AccountTypeCode = 'asset' | 'liability' | 'equity' | 'revenue' | 'expense';
+export type AccountTypeCode = DBAccountType;
 export type NormalBalance = 'debit' | 'credit';
 
-export interface AccountType extends AccountTypeRow {
-    code: AccountTypeCode;
+export interface AccountTypeRow {
+    id: string;
+    name: string;
+    code: string;
+}
+
+export interface AccountTypeExtended extends AccountTypeRow {
+    code: string;
     normal_balance: NormalBalance;
     report_type: 'balance_sheet' | 'income_statement';
 }
 
 // =================== الحسابات ===================
 
-export interface Account extends AccountRow {
-    account_type: AccountTypeCode; // Mapped from relation
-    normal_balance: NormalBalance;
+export interface Account extends Omit<DBAccount, 'level'> {
+    normal_balance?: NormalBalance;
+    level?: number;
+    children?: Account[];
 }
 
 export type AccountInsert = Database['public']['Tables']['accounts']['Insert'];
@@ -41,20 +47,20 @@ export type AccountUpdate = Database['public']['Tables']['accounts']['Update'];
 
 // =================== القيود المحاسبية ===================
 
-export type JournalEntryStatus = 'draft' | 'posted' | 'reversed';
+export type JournalEntryStatus = EntryStatus;
 export type ReferenceType = 'sale' | 'purchase' | 'expense' | 'payment' | 'receipt' | 'manual';
 
-export interface JournalEntry extends JournalEntryRow {
+export interface JournalEntry extends Omit<DBJournalEntry, 'status'> {
     status: JournalEntryStatus | null;
-    reference_type: ReferenceType | null;
-
-    // Relations
     lines?: JournalEntryLine[];
+    reference_type?: ReferenceType;
+    // DB has source_id/source_type, we might map them or use them directly
 }
 
-export interface JournalEntryLine extends JournalEntryLineRow {
-    // Relations
+export interface JournalEntryLine extends DBJournalEntryLine {
     account?: Account;
+    party_type?: string; // DB might not have this on line, check schema
+    party_id?: string;
 }
 
 export interface CreateJournalEntryData {
@@ -73,6 +79,8 @@ export interface CreateJournalEntryData {
     }[];
 }
 
+
+
 // =================== أسعار الصرف ===================
 
 export type ExchangeRate = Database['public']['Tables']['exchange_rates']['Row'];
@@ -88,6 +96,15 @@ export interface TrialBalanceRow {
     account_type: AccountTypeCode;
     debit_balance: number;
     credit_balance: number;
+}
+
+export interface AccountBalance {
+    account_id: string;
+    company_id: string;
+    debit_balance: number;
+    credit_balance: number;
+    current_balance: number;
+    last_updated: string;
 }
 
 // =================== دوال مساعدة ===================

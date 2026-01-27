@@ -4,7 +4,7 @@
 
 // تعريف الأنواع محلياً لتجنب circular dependency
 // تعريف الأنواع محلياً لتجنب circular dependency
-import { UserRole } from '../../types/organization';
+import { UserRole } from '../../types/company';
 export type { UserRole };
 
 export interface CompanySettings {
@@ -29,6 +29,9 @@ export interface CompanyData {
     phone?: string;
     email?: string;
     address?: string;
+    city?: string;
+    country?: string;
+    website?: string;
     logo?: string;
     tax_number?: string;
     commercial_register?: string;
@@ -62,6 +65,9 @@ export interface CreateCompanyData {
     phone?: string;
     email?: string;
     address?: string;
+    city?: string;
+    country?: string;
+    website?: string;
     logo?: string;
     tax_number?: string;
     commercial_register?: string;

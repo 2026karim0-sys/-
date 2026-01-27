@@ -34,11 +34,11 @@ const SettingsToggle: React.FC<SettingsToggleProps> = ({
         <label className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer
             ${checked
                 ? 'border-primary/20 bg-primary/5'
-                : 'border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700'}
+                : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'}
             ${disabled ? 'opacity-50 cursor-not-allowed' : ''}
         `}>
             <div className="flex-1 min-w-0 me-3">
-                <span className="text-xs font-bold text-gray-800 dark:text-gray-200 block">
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-100 block">
                     {label}
                 </span>
                 {description && (

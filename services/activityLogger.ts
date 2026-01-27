@@ -66,7 +66,7 @@ export const ActivityLogger = {
         userId: string;
         userName: string;
         userRole?: string;
-        organizationId: string;
+        companyId: string;
         branchId: string;
         branchName?: string;
         oldData?: Record<string, unknown>;

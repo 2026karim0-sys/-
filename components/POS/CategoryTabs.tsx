@@ -21,8 +21,8 @@ export const CategoryTabs: React.FC<CategoryTabsProps> = ({
                     key={cat}
                     onClick={() => onCategoryChange(cat)}
                     className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all ${selectedCategory === cat
-                            ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/30'
-                            : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-indigo-100 dark:hover:bg-slate-600'
+                        ? 'active-tab-dynamic scale-[1.05]'
+                        : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-primary/5'
                         }`}
                 >
                     {cat === 'all' ? 'الكل' : cat}

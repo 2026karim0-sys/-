@@ -1,14 +1,14 @@
 /**
  * User Context - سياق المستخدم
- * نسخة نظيفة - Supabase فقط
+ * نسخة نظيفة - Local Storage
  */
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { User, Language } from '../../types';
-import { authService } from '../../services/auth';
-import { supabase } from '../../lib/supabase';
+import { authService, setupAuthListener } from '../../services/auth';
+import { DatabaseService } from '../../services/databaseService';
 import { translations } from '../../i18n/translations';
-import type { Session, User as SupabaseUser } from '@supabase/supabase-js';
+import type { Session } from '../../services/auth'; // Import local Session type
 
 interface UserContextValue {
     user: User | null;
@@ -26,7 +26,6 @@ interface UserContextValue {
     isAdmin: boolean;
     isManager: boolean;
 
-    // الشركة الحالية
     // الشركة الحالية
     companyId: string | null;
 
@@ -51,34 +50,26 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [currentCompany, setCompanyState] = useState<any | null>(null);
     const [companies, setCompanies] = useState<any[]>([]);
 
-    // تحويل مستخدم Supabase إلى نموذج المستخدم المحلي
-    const mapSupabaseUser = useCallback((supabaseUser: SupabaseUser | null): User | null => {
-        if (!supabaseUser) return null;
+    // تحويل مستخدم إلى نموذج المستخدم المحلي
+    const mapAuthUser = useCallback((authUser: any | null): User | null => {
+        if (!authUser) return null;
 
         return {
-            id: supabaseUser.id,
-            email: supabaseUser.email || '',
-            name: supabaseUser.user_metadata?.full_name || supabaseUser.email?.split('@')[0] || 'مستخدم',
-            role: supabaseUser.user_metadata?.role || 'user',
-            companyId: supabaseUser.user_metadata?.company_id || null,
-            isActive: true
+            id: authUser.id,
+            email: authUser.email || '',
+            name: authUser.user_metadata?.full_name || authUser.email?.split('@')[0] || 'مستخدم',
+            role: authUser.user_metadata?.role || 'user',
+            companyId: authUser.user_metadata?.company_id || null,
+            isActive: true,
+            created_at: authUser.created_at
         };
     }, []);
 
-    // جلب بيانات البروفايل من قاعدة البيانات
+    // جلب بيانات البروفايل
     const fetchProfile = useCallback(async (userId: string) => {
         try {
-            const { data, error } = await supabase
-                .from('profiles')
-                .select('*')
-                .eq('id', userId)
-                .single();
-
-            if (error) {
-                console.warn('⚠️ Profile not found, will be created on first action');
-                return null;
-            }
-
+            // Local Storage: Profile likely created on signup or just use user metadata
+            const { data } = await DatabaseService.selectOne('profiles', userId);
             return data;
         } catch (err) {
             console.error('❌ Error fetching profile:', err);
@@ -86,116 +77,155 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     }, []);
 
-    // جلب الشركة من user_companies
-    const fetchUserCompany = useCallback(async (userId: string) => {
+    // جلب الشركة
+    const fetchUserCompany = useCallback(async (userId: string, metadataCompanyId?: string | null) => {
         try {
-            // First try profiles table
-            const profile = await fetchProfile(userId);
-            if (profile) {
-                // Look for user_companies link
-                const { data: ucData } = await supabase
-                    .from('user_companies')
-                    .select('company_id, is_owner, role')
-                    .eq('user_id', profile.id)
-                    .eq('is_active', true)
-                    .limit(1)
-                    .single();
+            // Check user_companies
+            const { data: ucData } = await DatabaseService.select<any>('user_companies', {
+                filter: { user_id: userId, is_active: true }
+            });
 
-                if (ucData) {
-                    setCompanyId(ucData.company_id);
+            if (ucData && ucData.length > 0) {
+                const link = ucData[0];
+                setCompanyId(link.company_id);
 
-                    // Fetch full company details
-                    const { data: companyData } = await supabase
-                        .from('companies')
-                        .select('*')
-                        .eq('id', ucData.company_id)
-                        .single();
-
-                    if (companyData) {
-                        setCompanyState(companyData);
-                    }
-
-                    return ucData.company_id;
+                const { data: company } = await DatabaseService.selectOne<any>('companies', link.company_id);
+                if (company) {
+                    setCompanyState(company);
                 }
+                return link.company_id;
+            } else if (metadataCompanyId) {
+                // Fallback: Use metadata if no DB link found
+                console.warn('⚠️ No active user_companies link found, falling back to metadata company_id');
+                setCompanyId(metadataCompanyId);
+
+                // Try to fetch company details to confirm it exists
+                const { data: company } = await DatabaseService.selectOne<any>('companies', metadataCompanyId);
+                if (company) {
+                    setCompanyState(company);
+                }
+                return metadataCompanyId;
             }
+
             return null;
         } catch (err) {
             console.warn('⚠️ No company found for user');
             return null;
         }
-    }, [fetchProfile]);
+    }, []);
 
     // Legacy: Fetch Companies
     const refreshCompanies = useCallback(async () => {
-        // This should be implemented using companyService.getUserCompanies()
-        // For now, we stub it or fetch basic info if possible
-        try {
-            // We can dynamically import to avoid circular dependencies if needed, 
-            // but here we will just manage the state if passed or updated
-            // For valid implementation, we need to import getUserCompanies from services/company/companyCore
-            // See import below
-        } catch (e) {
-            console.error("Error refreshing companies", e);
-        }
+        // Validation stub
     }, []);
 
     // التحقق من المستخدم الحالي عند التحميل
     useEffect(() => {
+        let mounted = true;
+        let authSubscription: any = null;
+
         const initializeAuth = async () => {
-            console.log('🔍 Checking current user...');
+            if (!mounted) return;
+
+            console.log('🔍 Checking current user (UserContext)...');
+            setIsLoading(true);
 
             try {
-                const session = await authService.getSession();
+                // Create a timeout promise to prevent hanging
+                const timeoutPromise = new Promise((_, reject) =>
+                    setTimeout(() => reject(new Error('Auth check timed out')), 60000)
+                );
 
-                if (session?.user) {
-                    console.log('✅ User found:', session.user.email);
+                const sessionPromise = authService.getSession();
 
-                    const mappedUser = mapSupabaseUser(session.user);
-                    setUserState(mappedUser);
-                    setIsAuthenticated(true);
-                    setUserRoleState(mappedUser?.role || 'user');
+                // Race against timeout
+                const session = await Promise.race([sessionPromise, timeoutPromise]) as Session | null;
 
-                    // جلب الشركة
-                    await fetchUserCompany(session.user.id);
-                } else {
-                    console.log('ℹ️ No user logged in');
-                    setUserState(null);
-                    setIsAuthenticated(false);
+                if (mounted) {
+                    if (session?.user) {
+                        console.log('✅ User found:', session.user.email);
+                        const mappedUser = mapAuthUser(session.user);
+                        setUserState(mappedUser);
+                        setIsAuthenticated(true);
+                        setUserRoleState(mappedUser?.role || 'user');
+
+                        // Fetch company
+                        await fetchUserCompany(session.user.id, mappedUser?.companyId);
+                    } else {
+                        console.log('ℹ️ No user logged in');
+                        setUserState(null);
+                        setIsAuthenticated(false);
+                    }
                 }
             } catch (error: any) {
                 console.error('❌ Auth check error:', error.message);
-                setUserState(null);
-                setIsAuthenticated(false);
+                if (mounted) {
+                    setUserState(null);
+                    setIsAuthenticated(false);
+                }
             } finally {
-                console.log('✅ Loading complete');
-                setIsLoading(false);
+                if (mounted) {
+                    setIsLoading(false);
+                }
             }
         };
 
         initializeAuth();
 
         // الاستماع لتغييرات المصادقة
-        const { data: { subscription } } = authService.onAuthStateChange(async (event, session) => {
-            console.log('🔄 Auth state changed:', event);
+        // Use the new exposed setupAuthListener style if acceptable, or standard subscription
+        // الاستماع لتغييرات المصادقة
+        // Use the new exposed setupAuthListener style if acceptable, or standard subscription
+        const setupListener = () => {
+            console.log('🎧 Setting up auth listener in UserContext...');
+            try {
+                // setupAuthListener returns the subscription directly
+                authSubscription = setupAuthListener(async (event, session, profile) => {
+                    if (!mounted) return;
+                    console.log(`🔄 Auth state changed (UserContext): ${event}`);
 
-            if (session?.user) {
-                const mappedUser = mapSupabaseUser(session.user);
-                setUserState(mappedUser);
-                setIsAuthenticated(true);
-                setUserRoleState(mappedUser?.role || 'user');
-                await fetchUserCompany(session.user.id);
-            } else {
-                setUserState(null);
-                setIsAuthenticated(false);
-                setCompanyId(null);
-                setCompanyState(null);
+                    if (session?.user) {
+                        const mappedUser = mapAuthUser(session.user);
+                        // If profile is passed, use it to enhance the user object
+                        if (profile) {
+                            mappedUser!.name = profile.full_name || mappedUser!.name;
+                            mappedUser!.role = profile.role || mappedUser!.role;
+                            mappedUser!.companyId = profile.company_id || mappedUser!.companyId;
+                        }
+
+                        setUserState(mappedUser);
+                        setIsAuthenticated(true);
+                        setUserRoleState(mappedUser?.role || 'user');
+                        if (mappedUser?.companyId) {
+                            setCompanyId(mappedUser.companyId);
+                            // Only fetch if we don't have company data or it changed
+                            if (currentCompany?.id !== mappedUser.companyId) {
+                                await fetchUserCompany(session.user.id, mappedUser.companyId);
+                            }
+                        } else {
+                            await fetchUserCompany(session.user.id, undefined);
+                        }
+                    } else {
+                        setUserState(null);
+                        setIsAuthenticated(false);
+                        setCompanyId(null);
+                        setCompanyState(null);
+                    }
+                });
+            } catch (err) {
+                console.error('❌ Error setting up auth listener:', err);
             }
-        });
+        };
+
+        setupListener();
 
         return () => {
-            subscription.unsubscribe();
+            mounted = false;
+            if (authSubscription?.unsubscribe) {
+                authSubscription.unsubscribe();
+            }
         };
-    }, [mapSupabaseUser, fetchUserCompany]); // Removed redundant dependencies
+    }, [mapAuthUser, fetchUserCompany]);
 
     // تطبيق اللغة على الصفحة
     useEffect(() => {
@@ -238,18 +268,11 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     // Legacy Helpers
     const switchCompany = useCallback(async (id: string) => {
-        // Stub implementation
-        console.log("Switching to company", id);
         setCompanyId(id);
-        // Refresh company data
-        const { data } = await supabase.from('companies').select('*').eq('id', id).single();
+        const { data } = await DatabaseService.selectOne<any>('companies', id);
         if (data) setCompanyState(data);
         return true;
     }, []);
-
-    // Derived Legacy Props
-    // const currentCompany = companyId ? { id: companyId, name: 'Company' } : null; // Minimal stub
-
 
     // Role Names
     const roleNames: Record<string, string> = {
@@ -269,35 +292,53 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
         { id: 'viewer', name: roleNames.viewer }
     ];
 
-    return (
-        <UserContext.Provider value={{
-            user,
-            isAuthenticated,
-            isLoading,
-            setUser,
-            logout,
-            language,
-            setLanguage: setLanguageAndSave,
-            t,
-            userRole,
-            setUserRole,
-            isAdmin,
-            isManager,
-            companyId,
+    const contextValue = React.useMemo<UserContextValue>(() => ({
+        user,
+        isAuthenticated,
+        isLoading,
+        setUser,
+        logout,
+        language,
+        setLanguage: setLanguageAndSave,
+        t,
+        userRole,
+        setUserRole,
+        isAdmin,
+        isManager,
+        companyId,
+        currentCompany,
+        companies,
+        switchCompany,
+        refreshCompanies,
+        roleName,
+        availableRoles
+    }), [
+        user,
+        isAuthenticated,
+        isLoading,
+        setUser,
+        logout,
+        language,
+        setLanguageAndSave,
+        t,
+        userRole,
+        setUserRole,
+        isAdmin,
+        isManager,
+        companyId,
+        currentCompany,
+        companies,
+        switchCompany,
+        refreshCompanies,
+        roleName
+    ]);
 
-            // Legacy
-            currentCompany,
-            companies,
-            switchCompany,
-            refreshCompanies,
-            roleName,
-            availableRoles
-        }}>
+    return (
+        <UserContext.Provider value={contextValue}>
             {children}
         </UserContext.Provider>
     );
 };
-
 export const useUser = () => {
     const context = useContext(UserContext);
     if (!context) throw new Error('useUser must be used within UserProvider');

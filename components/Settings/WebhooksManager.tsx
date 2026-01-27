@@ -161,7 +161,7 @@ const WebhooksManager: React.FC = () => {
                 actions={
                     <button
                         onClick={() => setShowForm(true)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-white text-xs font-bold rounded-lg hover:bg-primary/90 transition-colors"
+                        className="flex items-center gap-1.5 px-3 py-1.5 btn-primary-dynamic text-xs font-bold rounded-lg transition-colors"
                     >
                         <Plus size={14} />
                         إضافة Webhook
@@ -185,8 +185,8 @@ const WebhooksManager: React.FC = () => {
                             <div
                                 key={webhook.id}
                                 className={`p-4 rounded-2xl border transition-all ${webhook.isActive
-                                        ? 'border-gray-200 dark:border-gray-700'
-                                        : 'border-gray-100 dark:border-gray-800 opacity-60'
+                                    ? 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 shadow-soft'
+                                    : 'border-slate-100 dark:border-slate-900 bg-slate-50 dark:bg-slate-950 opacity-60'
                                     }`}
                             >
                                 <div className="flex items-start justify-between">
@@ -199,8 +199,8 @@ const WebhooksManager: React.FC = () => {
                                             </h4>
                                             {webhook.lastStatus && (
                                                 <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${webhook.lastStatus === 'success'
-                                                        ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                                                        : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+                                                    ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
+                                                    : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
                                                     }`}>
                                                     {webhook.lastStatus === 'success' ? '✓ نجح' : '✗ فشل'}
                                                 </span>
@@ -215,13 +215,13 @@ const WebhooksManager: React.FC = () => {
                                             {webhook.events.slice(0, 3).map((event) => (
                                                 <span
                                                     key={event}
-                                                    className="text-[10px] px-2 py-0.5 bg-gray-100 dark:bg-gray-800 rounded-full text-gray-600 dark:text-gray-400"
+                                                    className="text-[10px] px-2 py-0.5 bg-slate-100 dark:bg-slate-800 rounded-full text-slate-600 dark:text-slate-400"
                                                 >
                                                     {WEBHOOK_EVENTS.find(e => e.id === event)?.label || event}
                                                 </span>
                                             ))}
                                             {webhook.events.length > 3 && (
-                                                <span className="text-[10px] px-2 py-0.5 bg-gray-100 dark:bg-gray-800 rounded-full text-gray-500">
+                                                <span className="text-[10px] px-2 py-0.5 bg-slate-100 dark:bg-slate-800 rounded-full text-slate-500">
                                                     +{webhook.events.length - 3}
                                                 </span>
                                             )}
@@ -343,8 +343,8 @@ const WebhooksManager: React.FC = () => {
                                                     type="button"
                                                     onClick={() => toggleEvent(event.id)}
                                                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${formData.events.includes(event.id)
-                                                            ? 'bg-primary text-white'
-                                                            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                                                        ? 'bg-primary text-white shadow-soft'
+                                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
                                                         }`}
                                                 >
                                                     {event.label}
@@ -397,7 +397,7 @@ const WebhooksManager: React.FC = () => {
                             </button>
                             <button
                                 onClick={handleSubmit}
-                                className="flex-1 px-4 py-2.5 bg-primary text-white rounded-xl text-sm font-bold hover:bg-primary/90 transition-colors"
+                                className="flex-1 px-4 py-2.5 btn-primary-dynamic rounded-xl text-sm font-bold transition-colors"
                             >
                                 {editingWebhook ? 'حفظ التعديلات' : 'إضافة'}
                             </button>

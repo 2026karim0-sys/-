@@ -56,8 +56,12 @@ export interface Purchase {
     due_date?: string | null;
     supplier_id?: string | null;
     warehouse_id?: string | null;
+    branch_id?: string | null;
+    project_id?: string | null;
+    employee_id?: string | null;
     currency_code?: string | null;
     exchange_rate?: number | null;
+    posted_at?: string | null; // NEW: ISO Timestamp
 
     subtotal?: number | null;
     tax_total?: number | null;
@@ -69,6 +73,7 @@ export interface Purchase {
     remaining_amount?: number | null;
 
     payment_method?: PurchasePaymentMethod | string | null;
+    payment_status?: 'unpaid' | 'partial' | 'paid' | string | null; // NEW
     status?: PurchaseStatus | string | null;
 
     supplier_invoice_ref?: string | null;
@@ -86,18 +91,35 @@ export interface Purchase {
 }
 
 /**
+ * عنصر فاتورة شراء (UI)
+ */
+export interface PurchaseItemUI extends PurchaseItem {
+    purchaseId?: string;
+    productId?: string | null;
+    productName?: string;
+    productSku?: string | null;
+    unitId?: string | null;
+    costPrice?: number;
+    taxRate?: number;
+    taxAmount?: number;
+}
+
+/**
  * Helper type for UI (camelCase aliases)
  * استخدم هذا النوع في الحالات التي تحتاج camelCase
  */
 export interface PurchaseUI extends Purchase {
     // camelCase aliases for UI convenience
     billNumber?: string;
+    invoiceNumber?: string; // Alias for shared components
     issueDate?: string;
     dueDate?: string | null;
     supplierId?: string | null;
     warehouseId?: string | null;
+    branchId?: string | null;
     currencyCode?: string | null;
     exchangeRate?: number | null;
+    subTotal?: number | null; // Added
     taxTotal?: number | null;
     discountTotal?: number | null;
     shippingCost?: number | null;
@@ -112,6 +134,12 @@ export interface PurchaseUI extends Purchase {
     updatedAt?: string;
     supplierName?: string;
     warehouseName?: string;
+
+    // UI Aliases
+    companyId?: string;
+
+    // Override items
+    items?: PurchaseItemUI[];
 }
 
 /**
@@ -146,6 +174,24 @@ export function toPurchaseUI(p: Purchase): PurchaseUI {
 
 /**
  * سند دفع للمورد
+ */
+/**
+ * Payment Record (from payments table)
+ */
+export interface Payment {
+    id: string;
+    company_id: string;
+    payment_date: string;
+    amount: number;
+    payment_method: string;
+    reference_type: 'purchase' | 'sale';
+    reference_id: string;
+    description?: string;
+    created_at?: string;
+}
+
+/**
+ * Legacy SupplierPayment (deprecated, kept for compatibility if needed)
  */
 export interface SupplierPayment {
     id: string;

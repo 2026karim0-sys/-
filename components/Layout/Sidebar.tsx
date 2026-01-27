@@ -61,8 +61,8 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed, onToggl
       fixed inset-y-0 z-50 transition-transform duration-500 lg:static lg:translate-x-0
       ${isCollapsed ? 'w-20' : 'w-64'}
       ${isDark
-          ? 'bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-e border-cyan-500/20'
-          : 'bg-gradient-to-b from-white via-slate-50 to-white border-e border-slate-200'
+          ? 'bg-slate-900 border-e border-slate-800'
+          : 'bg-white border-e border-slate-200'
         }
       ${isOpen ? 'translate-x-0' : (language === 'ar' ? 'translate-x-full' : '-translate-x-full')}
       safe-area-sides

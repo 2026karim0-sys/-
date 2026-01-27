@@ -12,7 +12,7 @@ import SettingsSelect from './SettingsSelect';
 import {
     Calendar, Plus, Lock, CheckCircle2, XCircle, AlertCircle
 } from 'lucide-react';
-import { FiscalYear } from '../../types/supabase-helpers';
+import { FiscalPeriod } from '../../types/supabase-helpers';
 
 const FiscalPeriodsManager: React.FC = () => {
     const { fiscalPeriods, addFiscalPeriod, closeFiscalPeriod } = useSettings();
@@ -48,7 +48,7 @@ const FiscalPeriodsManager: React.FC = () => {
 
     const initialPeriod = getNextYear();
 
-    const [newPeriod, setNewPeriod] = useState<Partial<FiscalYear>>({
+    const [newPeriod, setNewPeriod] = useState<Partial<FiscalPeriod>>({
         name: initialPeriod.name,
         start_date: initialPeriod.start,
         end_date: initialPeriod.end,
@@ -97,12 +97,11 @@ const FiscalPeriodsManager: React.FC = () => {
                                 name: next.name,
                                 start_date: next.start,
                                 end_date: next.end,
-
                                 is_active: true
                             });
                             setShowAddModal(true);
                         }}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-500 text-white text-xs font-bold rounded-lg hover:bg-purple-600 transition-colors"
+                        className="flex items-center gap-1.5 px-3 py-1.5 btn-primary-dynamic text-white text-xs font-bold rounded-lg transition-colors"
                     >
                         <Plus size={14} />
                         فترة جديدة
@@ -114,8 +113,8 @@ const FiscalPeriodsManager: React.FC = () => {
                         <div
                             key={period.id}
                             className={`p-4 rounded-xl border transition-all ${period.is_active
-                                ? 'bg-white dark:bg-gray-800 border-purple-100 dark:border-purple-900/30 shadow-sm'
-                                : 'bg-gray-50 dark:bg-gray-800/50 border-gray-100 dark:border-gray-800'
+                                ? 'bg-white dark:bg-slate-900 border-purple-100 dark:border-purple-900/30 shadow-soft'
+                                : 'bg-slate-50/50 dark:bg-slate-800/30 border-slate-100 dark:border-slate-800 text-slate-500'
                                 }`}
                         >
                             <div className="flex items-center justify-between mb-2">
@@ -195,7 +194,7 @@ const FiscalPeriodsManager: React.FC = () => {
                             <SettingsInput
                                 label="اسم السنة / الفترة"
                                 value={newPeriod.name || ''}
-                                onChange={(val) => setNewPeriod(prev => ({ ...prev, name: val }))}
+                                onChange={(val) => setNewPeriod((prev: Partial<FiscalPeriod>) => ({ ...prev, name: val }))}
                                 placeholder="2024"
                                 required
                             />
@@ -204,14 +203,14 @@ const FiscalPeriodsManager: React.FC = () => {
                                 <SettingsInput
                                     label="تاريخ البداية"
                                     value={newPeriod.start_date || ''}
-                                    onChange={(val) => setNewPeriod(prev => ({ ...prev, start_date: val }))}
+                                    onChange={(val) => setNewPeriod((prev: Partial<FiscalPeriod>) => ({ ...prev, start_date: val }))}
                                     type={"date" as any}
                                     required
                                 />
                                 <SettingsInput
                                     label="تاريخ النهاية"
                                     value={newPeriod.end_date || ''}
-                                    onChange={(val) => setNewPeriod(prev => ({ ...prev, end_date: val }))}
+                                    onChange={(val) => setNewPeriod((prev: Partial<FiscalPeriod>) => ({ ...prev, end_date: val }))}
                                     type={"date" as any}
                                     required
                                 />

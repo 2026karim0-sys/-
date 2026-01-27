@@ -126,12 +126,12 @@ const SaleFormModal: React.FC<SaleFormModalProps> = ({ isOpen, onClose, onSave }
       id: `SALE-${Date.now()}`,
       companyId: company?.id || '',
       invoiceNumber: `INV-${Math.floor(100000 + Math.random() * 900000)}`,
-      billNumber: `INV-${Math.floor(100000 + Math.random() * 900000)}`,
-      invoiceType: 'standard',
+      // billNumber removed (this is for sales)
       date: new Date().toISOString().split('T')[0],
-      issueDate: new Date().toISOString().split('T')[0],
       dueDate: new Date().toISOString().split('T')[0],
-      customerId: customerId || 'general-customer',
+
+      // Fix: UUID validation
+      customerId: customerId && customerId !== 'general-customer' ? customerId : null,
       customerName: customer?.companyName || customer?.name || 'زبون عام',
       items,
 
@@ -142,7 +142,8 @@ const SaleFormModal: React.FC<SaleFormModalProps> = ({ isOpen, onClose, onSave }
       paidAmount: paymentMethod === 'cash' ? totals.grandTotal : 0,
 
       paymentMethod,
-      status: paymentMethod === 'credit' ? 'pending' : 'completed',
+      // Fix: Map to valid DB statuses ('posted' instead of 'completed/pending')
+      status: 'posted',
 
       currencyCode: 'SAR',
       exchangeRate: 1,

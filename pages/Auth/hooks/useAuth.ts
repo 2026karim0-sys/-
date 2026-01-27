@@ -7,7 +7,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUser } from '../../../context/app/UserContext';
 import { authService } from '../../../services/auth';
-import { supabase } from '../../../lib/supabase';
+import { supabase } from '../../../lib/supabaseClient';
 import { AuthMode, WELCOME_MESSAGES } from '../types';
 
 export function useAuth() {

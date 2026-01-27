@@ -11,6 +11,7 @@ import ItemFormModal from '../components/Inventory/ItemFormModal';
 import AuditSessionModal from '../components/Inventory/AuditSessionModal';
 import WarehouseManagerModal from '../components/Inventory/WarehouseManagerModal';
 import TransferStockModal from '../components/Inventory/TransferStockModal';
+import WarehouseDetailModal from '../components/Inventory/WarehouseDetailModal';
 import {
   Package, Search, Eye, Warehouse as WarehouseIcon,
   ArrowRightLeft, ClipboardList, Calculator, Plus, Truck, TrendingDown, Edit, Trash2
@@ -21,9 +22,13 @@ import InventoryAnalysisEngine from '../components/Inventory/Analytics/Inventory
 const Inventory: React.FC = () => {
   const { showNotification } = useApp();
   const {
-    inventory, warehouses, transfers, audits,
-    addProduct, updateProduct, deleteProduct, addAudit, addWarehouse, addTransfer
+    addProduct, updateProduct, deleteProduct, addAudit, addWarehouse, addTransfer,
+    // Debug info from context
+    products, loading,
+    inventory, warehouses, transfers, audits
   } = useInventory();
+
+  const { user, companyId } = useApp() as any; // Cast to access user/companyId if not in interface
 
   const handleDeleteItem = (id: string) => {
     if (window.confirm('هل أنت متأكد من حذف هذا الصنف؟')) {
@@ -38,6 +43,8 @@ const Inventory: React.FC = () => {
   const [isItemFormOpen, setIsItemFormOpen] = useState(false);
   const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
   const [isWarehouseModalOpen, setIsWarehouseModalOpen] = useState(false);
+  const [isWarehouseDetailOpen, setIsWarehouseDetailOpen] = useState(false);
+  const [selectedWarehouse, setSelectedWarehouse] = useState<Warehouse | null>(null);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [isAuditDetailOpen, setIsAuditDetailOpen] = useState(false);
 
@@ -48,8 +55,8 @@ const Inventory: React.FC = () => {
   const itemStats = useMemo(() => ({
     totalItems: inventory.length,
     totalQty: inventory.reduce((s, i) => s + (i.quantity || 0), 0),
-    totalValue: inventory.reduce((s, i) => s + ((i.quantity || 0) * (i.cost_price || 0)), 0),
-    lowStock: inventory.filter(i => (i.quantity || 0) <= (i.min_quantity || 0)).length
+    totalValue: inventory.reduce((s, i) => s + ((i.quantity || 0) * (i.costPrice || 0)), 0),
+    lowStock: inventory.filter(i => (i.quantity || 0) <= (i.minQuantity || 0)).length
   }), [inventory]);
 
   const auditStats = useMemo(() => ({
@@ -74,6 +81,7 @@ const Inventory: React.FC = () => {
       { key: 'name', label: 'اسم المنتج', width: 200 },
       { key: 'itemNumber', label: 'رقم المنتج', width: 140 },
       { key: 'manufacturer', label: 'الشركة الصانعة', width: 140 },
+      { key: 'quantity', label: 'الكمية', type: 'number' as const, width: 90, render: (row: InventoryItem) => <span className="font-bold tabular-nums text-blue-600">{row.quantity || 0}</span> },
       { key: 'costPrice', label: 'سعر الشراء', type: 'number' as const, width: 110, render: (row: InventoryItem) => <span className="text-slate-500">{row.costPrice?.toLocaleString()}</span> },
       { key: 'salePrice', label: 'سعر البيع', type: 'number' as const, width: 110, render: (row: InventoryItem) => <span className="font-bold text-emerald-600">{row.salePrice?.toLocaleString()}</span> },
       { key: 'size', label: 'المقاس', width: 100 },
@@ -97,6 +105,11 @@ const Inventory: React.FC = () => {
           <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase border ${row.status === 'active' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-rose-50 text-rose-600 border-rose-100'}`}>
             {row.status === 'active' ? 'نشط' : row.status === 'full' ? 'ممتلئ' : 'صيانة'}
           </span>
+        )
+      },
+      {
+        key: 'actions', label: 'تفاصيل', width: 80, render: (row: Warehouse) => (
+          <button onClick={() => { setSelectedWarehouse(row); setIsWarehouseDetailOpen(true) }} className="p-1.5 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors" title="عرض المحتويات"><Eye size={12} /></button>
         )
       }
     ],
@@ -127,6 +140,20 @@ const Inventory: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-500 pb-20">
       <div className="flex flex-col gap-4">
+        {/* DEBUG PANEL - TEMPORARY */}
+        <div className="p-4 bg-orange-50 border border-orange-200 rounded-lg text-xs font-mono mb-4 text-orange-900">
+          <h3 className="font-bold underline mb-2">Debug Info (معلومات التشخيص)</h3>
+          <div className="grid grid-cols-2 gap-2">
+            <div>User ID: <strong>{user?.id}</strong></div>
+            <div>Company ID: <strong>{companyId}</strong></div>
+            <div>Products Loaded: <strong>{products?.length || 0}</strong></div>
+            <div>Inventory Items: <strong>{inventory?.length || 0}</strong></div>
+            <div>Is Loading: <strong>{loading ? 'Yes' : 'No'}</strong></div>
+          </div>
+          <p className="mt-2 text-orange-700">
+            قارن "Company ID" أعلاه مع "company_id" في جملة INSERT الخاصة بك. يجب أن يتطابقا تماماً.
+          </p>
+        </div>
         {/* Tabs - scrollable on mobile */}
         <div className="overflow-x-auto -mx-3 px-3">
           <div className="flex bg-white dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-800 shadow-sm w-fit min-w-full sm:min-w-0 mobile-scroll-tabs">
@@ -137,7 +164,7 @@ const Inventory: React.FC = () => {
               { id: 'audit', label: 'الجرد', icon: ClipboardList },
               { id: 'analytics', label: 'تحليل', icon: TrendingDown }
             ].map(tab => (
-              <button key={tab.id} onClick={() => setActiveTab(tab.id as typeof activeTab)} className={`px-3 sm:px-6 py-2 sm:py-2.5 text-[9px] sm:text-[10px] font-black flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap flex-shrink-0 ${activeTab === tab.id ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'text-slate-500 hover:text-primary hover:bg-slate-50 dark:hover:bg-slate-800'}`}>
+              <button key={tab.id} onClick={() => setActiveTab(tab.id as typeof activeTab)} className={`px-3 sm:px-6 py-2 sm:py-2.5 text-[9px] sm:text-[10px] font-black flex items-center gap-1.5 sm:gap-2 transition-all whitespace-nowrap flex-shrink-0 ${activeTab === tab.id ? 'active-tab-dynamic scale-[1.02]' : 'text-slate-500 hover:text-primary hover:bg-slate-50 dark:hover:bg-slate-800'}`}>
                 <tab.icon size={14} /> <span className="hidden sm:inline">{tab.label}</span><span className="sm:hidden">{tab.label.slice(0, 6)}</span>
               </button>
             ))}
@@ -153,16 +180,16 @@ const Inventory: React.FC = () => {
 
           <div className="flex gap-2">
             {activeTab === 'items' && (
-              <Button variant="primary" icon={<Plus size={16} />} onClick={() => setIsItemFormOpen(true)} className="flex-1 sm:flex-none">إضافة صنف</Button>
+              <Button variant="primary" icon={<Plus size={16} />} onClick={() => setIsItemFormOpen(true)} className="flex-1 sm:flex-none btn-primary-dynamic">إضافة صنف</Button>
             )}
             {activeTab === 'audit' && (
-              <Button variant="primary" icon={<Calculator size={16} />} onClick={() => setIsAuditModalOpen(true)} className="flex-1 sm:flex-none">بدء جرد</Button>
+              <Button variant="primary" icon={<Calculator size={16} />} onClick={() => setIsAuditModalOpen(true)} className="flex-1 sm:flex-none btn-primary-dynamic">بدء جرد</Button>
             )}
             {activeTab === 'warehouses' && (
               <Button variant="success" icon={<Plus size={16} />} onClick={() => setIsWarehouseModalOpen(true)} className="flex-1 sm:flex-none">إضافة مستودع</Button>
             )}
             {activeTab === 'transfers' && (
-              <Button variant="primary" icon={<Truck size={16} />} onClick={() => setIsTransferModalOpen(true)} className="flex-1 sm:flex-none">مناقلة</Button>
+              <Button variant="primary" icon={<Truck size={16} />} onClick={() => setIsTransferModalOpen(true)} className="flex-1 sm:flex-none btn-primary-dynamic">مناقلة</Button>
             )}
           </div>
         </div>
@@ -218,6 +245,12 @@ const Inventory: React.FC = () => {
         isOpen={isWarehouseModalOpen}
         onClose={() => setIsWarehouseModalOpen(false)}
         onSave={(w) => { addWarehouse(w); showNotification('تمت إضافة الموقع التخزيني الجديد'); }}
+      />
+
+      <WarehouseDetailModal
+        isOpen={isWarehouseDetailOpen}
+        onClose={() => setIsWarehouseDetailOpen(false)}
+        warehouse={selectedWarehouse}
       />
 
       <TransferStockModal

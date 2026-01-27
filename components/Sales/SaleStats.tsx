@@ -17,7 +17,7 @@ const SaleStats: React.FC<SaleStatsProps> = ({ stats }) => {
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-in fade-in duration-500">
       <StatsCard
         label="إجمالي مبيعات الفترة"
-        value={stats.totalSales.toLocaleString()}
+        value={(stats.totalSales || 0).toLocaleString()}
         icon={TrendingUp}
         color="text-indigo-600"
         bg="bg-indigo-50 dark:bg-indigo-900/20"
@@ -25,7 +25,7 @@ const SaleStats: React.FC<SaleStatsProps> = ({ stats }) => {
       />
       <StatsCard
         label="المبيعات النقدية"
-        value={stats.cashSales.toLocaleString()}
+        value={(stats.cashSales || 0).toLocaleString()}
         icon={CheckCircle}
         color="text-emerald-600"
         bg="bg-emerald-50 dark:bg-emerald-900/20"
@@ -33,7 +33,7 @@ const SaleStats: React.FC<SaleStatsProps> = ({ stats }) => {
       />
       <StatsCard
         label="المبيعات الآجلة"
-        value={stats.creditSales.toLocaleString()}
+        value={(stats.creditSales || 0).toLocaleString()}
         icon={Clock}
         color="text-amber-600"
         bg="bg-amber-50 dark:bg-amber-900/20"
@@ -41,7 +41,7 @@ const SaleStats: React.FC<SaleStatsProps> = ({ stats }) => {
       />
       <StatsCard
         label="عدد الفواتير"
-        value={stats.invoiceCount.toString()}
+        value={(stats.invoiceCount || 0).toString()}
         icon={FileText}
         color="text-blue-600"
         bg="bg-blue-50 dark:bg-blue-900/20"

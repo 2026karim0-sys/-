@@ -25,16 +25,14 @@ export const productsService = {
                 .select('*')
                 .eq('company_id', companyId)
                 .eq('is_active', true)
-                .order('name');
+                .eq('is_active', true)
+                .order('name_ar');
 
             if (error) {
                 console.error('Error fetching products from view:', error);
-                // Fallback to table if view doesn't exist yet
-                if (error.code === '42P01') {
-                    console.warn('View not found, falling back to products table');
-                    return this.getAllFallback(companyId);
-                }
-                return [];
+                // Fallback to table on ANY error (e.g. view missing 42P01, or column missing 42703)
+                console.warn('View error, falling back to products table');
+                return this.getAllFallback(companyId);
             }
 
             return data || [];
@@ -51,7 +49,8 @@ export const productsService = {
             .select('*')
             .eq('company_id', companyId)
             .eq('is_active', true)
-            .order('name');
+            .eq('is_active', true)
+            .order('name_ar');
         return data || [];
     },
 
@@ -81,7 +80,7 @@ export const productsService = {
     /**
      * إنشاء منتج جديد
      */
-    async create(product: Insert<'products'>): Promise<Product> {
+    async create(product: Insert<Product>): Promise<Product> {
         console.log('🚀 productsService.create() called with:', product.name_ar);
 
         const companyId = await companyService.getCompanyId();
@@ -89,9 +88,12 @@ export const productsService = {
             throw new Error('لم يتم العثور على معرف الشركة (Company ID Missing)');
         }
 
-        const payload: Insert<'products'> = {
+        // Ensure 'name' is populated from 'name_ar' if missing
+        // This is crucial because some parts of the system rely on 'name'
+        const payload: Insert<Product> = {
             ...product,
-            company_id: companyId
+            company_id: companyId,
+            name: product.name || product.name_ar || 'Unnamed Product' // Fallback to name_ar or default
         };
 
         console.log('📦 Sending to Supabase:', payload);
@@ -104,6 +106,9 @@ export const productsService = {
 
         if (error) {
             console.error('❌ Supabase error creating product:', error);
+            if (error.code === '23505') {
+                throw new Error('يوجد منتج آخر بنفس الاسم أو الباركود');
+            }
             throw new Error(`خطأ في قاعدة البيانات: ${error.message} (${error.code})`);
         }
 
@@ -118,9 +123,17 @@ export const productsService = {
     /**
      * تحديث منتج
      */
-    async update(id: string, updates: Update<'products'>): Promise<Product | null> {
+    async update(id: string, updates: Update<Product>): Promise<Product | null> {
         try {
-            const updateData = { ...updates, updated_at: new Date().toISOString() };
+            // Ensure 'name' is updated if 'name_ar' is changing
+            const updateData = {
+                ...updates,
+                updated_at: new Date().toISOString()
+            };
+
+            if (updates.name_ar && !updates.name) {
+                updateData.name = updates.name_ar;
+            }
 
             const { data, error } = await (supabase as any)
                 .from('products')

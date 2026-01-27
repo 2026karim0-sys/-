@@ -5,7 +5,7 @@
  */
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import { supabase } from '../lib/supabase';
+import { supabase } from '../lib/supabaseClient';
 import { CompanyInfo } from '../types/settings-extended';
 import { useUser } from './app/UserContext';
 import { settingsApiService, loadCompanyFromSupabase } from '../services/settingsApiService';
@@ -36,92 +36,70 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const [activeCompanyId, setActiveCompanyId] = useState<string>('default');
     const [isLoading, setIsLoading] = useState(false);
 
+    // Ref to track if initialization for the current user/companyId is in progress or done
+    const initRef = React.useRef({ userId: '', companyId: '', done: false });
+
     // Initial Load based on UserContext
     useEffect(() => {
+        let mounted = true;
+        const currentUserId = user?.id;
+
+        // Skip if invalid user or already initialized for this exact ID
+        if (!currentUserId) return;
+        if (initRef.current.userId === currentUserId && initRef.current.done) {
+            return;
+        }
+
         const initCompany = async () => {
-            // Case 1: User has a companyId in their profile
-            if (companyId) {
-                setIsLoading(true);
-                try {
-                    const { company } = await loadCompanyFromSupabase(companyId);
-                    if (company) {
-                        setCompanies([company]);
-                        setActiveCompanyId(company.id);
-                        logger.info('✅ Company context initialized', { companyId: company.id });
-                    } else {
-                        // CompanyId exists but record not found (deleted?)
-                        logger.warn('Company ID found but record missing', { companyId });
-                        // Fallback: Create or Reset
-                        // If we are in a fresh env, we might need to create one.
-                    }
-                } catch (error) {
-                    logger.error('Failed to load company in CompanyContext', error as Error);
-                } finally {
-                    setIsLoading(false);
-                }
-            }
-            // Case 2: User has NO companyId (Fresh Install / New User)
-            else if (user) {
-                logger.info('🆕 No company associated with user. Checking for any existing company...');
+            if (initRef.current.userId === currentUserId && initRef.current.done) return;
 
-                // Check if ANY company exists (maybe manual insert?)
-                // Or auto-create default 'My Company'
-                try {
-                    // Start Loading
-                    setIsLoading(true);
+            // Lock immediately to prevent parallel runs
+            initRef.current = { userId: currentUserId, companyId: '', done: true };
 
-                    // 1. Double Check DB for existing companies (Avoid Duplicates)
+            if (mounted) setIsLoading(true);
+
+            try {
+                // Determine effective company ID
+                let effectiveCompanyId = companyId;
+
+                // If no company ID provided by UserContext, try to find one
+                if (!effectiveCompanyId) {
                     const { data: existingLinks } = await supabase
                         .from('user_companies')
                         .select('company_id')
-                        .eq('user_id', user.id)
+                        .eq('user_id', currentUserId)
                         .limit(1);
 
                     if (existingLinks && existingLinks.length > 0) {
-                        const foundId = existingLinks[0].company_id;
-                        logger.warn('⚠️ Found existing company link during auto-create check. Using it instead.', { foundId });
-
-                        const { company } = await loadCompanyFromSupabase(foundId);
-                        if (company) {
-                            setCompanies([company]);
-                            setActiveCompanyId(company.id);
-                            setIsLoading(false);
-                            return; // Stop here, do not create new one
-                        }
+                        effectiveCompanyId = (existingLinks[0] as any).company_id;
+                        logger.info('🔗 Found linked company:', effectiveCompanyId);
                     }
-
-                    // 2. If truly no company, auto-create default 'My Company'
-                    const defaultC = getDefaultCompany();
-                    // We need a proper service method for creation that returns the full object
-                    // Importing 'companyService' to use 'createCompany'
-                    const { companyService } = await import('../services/companyService');
-
-                    // Provide minimal required fields
-                    const newCompany = await companyService.createCompany({
-                        name: defaultC.name,
-                        email: user.email,
-                        // owner_id will be handled by service or RLS
-                    });
-
-                    if (newCompany) {
-                        logger.info('✨ Auto-created default company', { id: newCompany.id });
-                        setCompanies([newCompany]);
-                        setActiveCompanyId(newCompany.id);
-                        // UserContext should theoretically update if we link it, 
-                        // but for now local state is enough to unblock UI.
-                        // Ideally we update the user profile too.
-                    }
-                } catch (e) {
-                    logger.error('Failed to auto-create company', e);
-                } finally {
-                    setIsLoading(false);
                 }
+
+                if (effectiveCompanyId) {
+                    const { company } = await loadCompanyFromSupabase(effectiveCompanyId);
+                    if (mounted && company) {
+                        setCompanies([company]);
+                        setActiveCompanyId(company.id);
+                        logger.info('✅ Company initialized:', company.id);
+                    }
+                }
+            } catch (error) {
+                logger.error('Failed to initialize company', error as Error);
+            } finally {
+                if (mounted) setIsLoading(false);
             }
         };
 
-        const timer = setTimeout(initCompany, 1000); // Slight delay to ensure Auth/UserContext is settled
-        return () => clearTimeout(timer);
-    }, [companyId, user]);
+        // Run initialization
+        initCompany();
+
+        return () => {
+            mounted = false;
+        };
+        // Depend explicitly on user.id only. companyId is read once inside.
+        // We do NOT want to re-run just because companyId context updates, as that might be circular.
+    }, [user?.id]);
 
     // Active Company Derived State
     const activeCompany = useMemo(() =>
@@ -186,7 +164,7 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
     }, [companyId]);
 
-    const value: CompanyContextValue = {
+    const value = useMemo<CompanyContextValue>(() => ({
         companies,
         activeCompanyId,
         activeCompany,
@@ -196,7 +174,17 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({ child
         deleteCompany,
         switchCompany,
         refreshCompanies
-    };
+    }), [
+        companies,
+        activeCompanyId,
+        activeCompany,
+        isLoading,
+        addCompany,
+        updateCompany,
+        deleteCompany,
+        switchCompany,
+        refreshCompanies
+    ]);
 
     return (
         <CompanyContext.Provider value={value}>
@@ -205,10 +193,36 @@ export const CompanyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     );
 };
 
+// Hook to consume the company context
 export const useCompany = () => {
     const context = useContext(CompanyContext);
+
+    // If used outside provider, we can fallback or throw. 
+    // For safety in this legacy-mixed codebase, we'll try to return a safe structure but warn.
     if (!context) {
-        throw new Error('useCompany must be used within a CompanyProvider');
+        console.warn('⚠️ useCompany used outside of CompanyProvider. Fetches will be disabled or limited.');
+        return {
+            companies: [],
+            activeCompanyId: '',
+            activeCompany: null,
+            isLoading: false,
+            company: null,
+            loading: false,
+            addCompany: async () => { },
+            updateCompany: async () => { },
+            deleteCompany: async () => { },
+            switchCompany: () => { },
+            refreshCompanies: async () => { },
+            refreshCompany: async () => { }
+        };
     }
-    return context;
+
+    // Map context values to the shape expected by consumers
+    return {
+        ...context,
+        // Legacy aliases
+        company: context.activeCompany,
+        loading: context.isLoading,
+        refreshCompany: context.refreshCompanies
+    };
 };

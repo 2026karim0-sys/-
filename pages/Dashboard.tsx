@@ -1,7 +1,7 @@
 
 import React, { useMemo, useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { useFinance } from '../context/FinanceContext';
+import { useFinanceSafe } from '../context/FinanceContext';
 import { useInventory } from '../context/InventoryContext';
 import { useSales } from '../context/SalesContext';
 import { usePurchases } from '../context/PurchasesContext';
@@ -93,7 +93,7 @@ AutoStatCard.displayName = 'AutoStatCard';
 
 const Dashboard: React.FC = () => {
   const { t, ui, theme } = useApp();
-  const { transactions } = useFinance();
+  const { transactions } = useFinanceSafe();
   const { inventory } = useInventory();
   const { customers, sales } = useSales();
   const { suppliers, purchases } = usePurchases();

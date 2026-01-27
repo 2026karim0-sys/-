@@ -3,7 +3,7 @@
  * النظام المبسط لا يحتاج مصادقة متقدمة
  */
 
-import { Company } from './organization';
+import { Company } from './company';
 
 // المستخدم المصادق (مبسط)
 export interface AuthUser {
@@ -61,23 +61,6 @@ export interface AuthError {
 // Legacy exports for backward compatibility
 // ==========================================
 
-import { Branch, Organization } from './organization';
-import { OrganizationMember } from './permissions';
-
-export interface LegacyUserSession {
-    user: AuthUser;
-    membership: OrganizationMember;
-    organization: Organization;
-    currentBranch: Branch;
-    availableBranches: Branch[];
-    accessToken?: string;
-    refreshToken?: string;
-    expiresAt?: string;
-}
-
-export interface JoinOrganizationData {
-    invitationCode: string;
-    email: string;
-    password: string;
-    name: string;
-}
+// Legacy exports removed
+// import { Branch, Organization } from './company';
+// import { OrganizationMember } from './permissions';

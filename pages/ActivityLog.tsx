@@ -72,7 +72,7 @@ const ENTITY_NAMES: Record<EntityType, string> = {
     account: 'حساب',
     user: 'مستخدم',
     branch: 'فرع',
-    organization: 'منظمة',
+    organization: 'شركة',
     settings: 'إعدادات',
     inventory_adjustment: 'تسوية مخزون'
 };

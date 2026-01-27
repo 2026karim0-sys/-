@@ -16,7 +16,7 @@ export type EntityType =
     | 'account'
     | 'user'
     | 'branch'
-    | 'organization'
+    | 'company'
     | 'settings'
     | 'inventory_adjustment';
 
@@ -52,7 +52,7 @@ export interface ActivityLog {
     userRole?: string;
 
     // معلومات المنظمة والفرع
-    organizationId: string;
+    companyId: string;
     branchId: string;
     branchName?: string;
 

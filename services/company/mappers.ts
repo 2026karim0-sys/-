@@ -15,6 +15,9 @@ export function mapSupabaseCompany(data: any): CompanyData {
         phone: data.phone,
         email: data.email,
         address: data.address,
+        city: data.city,
+        country: data.country,
+        website: data.website,
         logo: data.logo,
         tax_number: data.tax_number,
         commercial_register: data.commercial_register,
@@ -37,6 +40,9 @@ export function mapToSupabase(data: Partial<CompanyData>): Record<string, any> {
     if (data.phone !== undefined) result.phone = data.phone;
     if (data.email !== undefined) result.email = data.email;
     if (data.address !== undefined) result.address = data.address;
+    if (data.city !== undefined) result.city = data.city;
+    if (data.country !== undefined) result.country = data.country;
+    if (data.website !== undefined) result.website = data.website;
     if (data.logo !== undefined) result.logo = data.logo;
     if (data.tax_number !== undefined) result.tax_number = data.tax_number;
     if (data.commercial_register !== undefined) result.commercial_register = data.commercial_register;

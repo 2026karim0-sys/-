@@ -54,12 +54,17 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return () => clearInterval(interval);
     }, [refreshStats]);
 
-    const value: SyncContextValue = {
+    const value = React.useMemo<SyncContextValue>(() => ({
         isOnline,
         stats,
         settings,
         updateSettings
-    };
+    }), [
+        isOnline,
+        stats,
+        settings,
+        updateSettings
+    ]);
 
     return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;
 };

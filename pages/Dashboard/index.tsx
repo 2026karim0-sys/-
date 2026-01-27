@@ -9,7 +9,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { useFinance } from '../../context/FinanceContext';
+import { useFinanceSafe } from '../../context/FinanceContext';
 import { useInventory } from '../../context/InventoryContext';
 import { useSales } from '../../context/SalesContext';
 import { usePurchases } from '../../context/PurchasesContext';
@@ -31,7 +31,7 @@ import { useDashboardStats, useMonthlyChartData, useCategoryData, useTopProducts
 
 const Dashboard: React.FC = () => {
     const { ui, theme } = useApp();
-    const { transactions } = useFinance();
+    const { transactions } = useFinanceSafe();
     const { inventory } = useInventory();
     const { customers, invoices } = useSales();
     const { suppliers, purchases } = usePurchases();

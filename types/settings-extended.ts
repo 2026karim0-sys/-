@@ -236,6 +236,8 @@ export interface ThemeEffects {
 export interface ThemeSettings {
     mode: 'light' | 'dark' | 'system';
     preset: 'default' | 'blue' | 'green' | 'purple' | 'orange' | 'red' | 'custom';
+    themeId?: string; // معرف الثيم المحدد
+    fontFamily?: string; // خط مخصص
     colors: ThemeColors;
     backgrounds: ThemeBackgrounds;
     textColors: ThemeTextColors;

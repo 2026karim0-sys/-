@@ -13,7 +13,7 @@ import {
     Building2, Plus, Trash2, Edit2, X, MapPin, Phone,
     CheckCircle2, XCircle
 } from 'lucide-react';
-import { Branch } from '../../types/supabase-types';
+import { Branch } from '../../types/database';
 
 const BranchesManager: React.FC = () => {
     const { branches, addBranch, updateBranch, deleteBranch } = useSettings();
@@ -89,7 +89,7 @@ const BranchesManager: React.FC = () => {
                 actions={
                     <button
                         onClick={() => setShowAddModal(true)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-500 text-white text-xs font-bold rounded-lg hover:bg-blue-600 transition-colors"
+                        className="flex items-center gap-1.5 px-3 py-1.5 btn-primary-dynamic text-white text-xs font-bold rounded-lg transition-colors"
                     >
                         <Plus size={14} />
                         إضافة فرع
@@ -101,8 +101,8 @@ const BranchesManager: React.FC = () => {
                         <div
                             key={branch.id}
                             className={`p-4 rounded-xl border transition-all ${branch.is_active
-                                ? 'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700'
-                                : 'bg-gray-50 dark:bg-gray-800/50 border-gray-100 dark:border-gray-800 opacity-75'
+                                ? 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-soft'
+                                : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800 opacity-75'
                                 }`}
                         >
                             <div className="flex items-start justify-between mb-4">
@@ -191,7 +191,7 @@ const BranchesManager: React.FC = () => {
                             <SettingsInput
                                 label="اسم الفرع"
                                 value={newBranch.name || ''}
-                                onChange={(val) => setNewBranch(prev => ({ ...prev, name: val }))}
+                                onChange={(val) => setNewBranch((prev: Partial<Branch>) => ({ ...prev, name: val }))}
                                 placeholder="الفرع الرئيسي"
                                 required
                             />
@@ -199,14 +199,14 @@ const BranchesManager: React.FC = () => {
                             <SettingsInput
                                 label="العنوان"
                                 value={newBranch.address || ''}
-                                onChange={(val) => setNewBranch(prev => ({ ...prev, address: val }))}
+                                onChange={(val) => setNewBranch((prev: Partial<Branch>) => ({ ...prev, address: val }))}
                                 placeholder="الرياض، طريق الملك فهد"
                             />
 
                             <SettingsInput
                                 label="رقم الهاتف"
                                 value={newBranch.phone || ''}
-                                onChange={(val) => setNewBranch(prev => ({ ...prev, phone: val }))}
+                                onChange={(val) => setNewBranch((prev: Partial<Branch>) => ({ ...prev, phone: val }))}
                                 placeholder="05xxxxxxxx"
                                 dir="ltr"
                             />
@@ -214,7 +214,7 @@ const BranchesManager: React.FC = () => {
                             <SettingsToggle
                                 label="تفعيل الفرع"
                                 checked={newBranch.is_active || false}
-                                onChange={(checked) => setNewBranch(prev => ({ ...prev, is_active: checked }))}
+                                onChange={(checked) => setNewBranch((prev: Partial<Branch>) => ({ ...prev, is_active: checked }))}
                             />
                         </div>
 
@@ -256,27 +256,27 @@ const BranchesManager: React.FC = () => {
                             <SettingsInput
                                 label="اسم الفرع"
                                 value={editingBranch.name}
-                                onChange={(val) => setEditingBranch(prev => prev ? { ...prev, name: val } : null)}
+                                onChange={(val) => setEditingBranch((prev: Branch | null) => prev ? { ...prev, name: val } : null)}
                                 required
                             />
 
                             <SettingsInput
                                 label="العنوان"
                                 value={editingBranch.address || ''}
-                                onChange={(val) => setEditingBranch(prev => prev ? { ...prev, address: val } : null)}
+                                onChange={(val) => setEditingBranch((prev: Branch | null) => prev ? { ...prev, address: val } : null)}
                             />
 
                             <SettingsInput
                                 label="رقم الهاتف"
                                 value={editingBranch.phone || ''}
-                                onChange={(val) => setEditingBranch(prev => prev ? { ...prev, phone: val } : null)}
+                                onChange={(val) => setEditingBranch((prev: Branch | null) => prev ? { ...prev, phone: val } : null)}
                                 dir="ltr"
                             />
 
                             <SettingsToggle
                                 label="تفعيل الفرع"
                                 checked={editingBranch.is_active}
-                                onChange={(checked) => setEditingBranch(prev => prev ? { ...prev, is_active: checked } : null)}
+                                onChange={(checked) => setEditingBranch((prev: Branch | null) => prev ? { ...prev, is_active: checked } : null)}
                             />
                         </div>
 
@@ -289,7 +289,7 @@ const BranchesManager: React.FC = () => {
                             </button>
                             <button
                                 onClick={handleUpdate}
-                                className="flex-1 px-4 py-2.5 bg-blue-500 text-white rounded-xl text-sm font-bold hover:bg-blue-600 transition-colors"
+                                className="flex-1 px-4 py-2.5 btn-primary-dynamic text-white rounded-xl text-sm font-bold transition-colors"
                             >
                                 حفظ التعديلات
                             </button>

@@ -6,7 +6,7 @@ export * from './ui';
 
 // Organization before auth/permissions (they depend on it)
 // Note: User is exported from both common.ts and organization.ts
-// We explicitly re-export from organization to avoid ambiguity
+// We explicitly re-export from company to avoid ambiguity
 export type {
     CompanyRow,
     ProfileRow,
@@ -17,15 +17,15 @@ export type {
     UserProfile,
     CompanyMembership,
     CompanySettings,
-    Organization,
-    OrganizationSettings,
+    // Organization,
+    // OrganizationSettings,
     Branch,
     BranchInvitation,
     CompanyUser,
     BranchDataSharing
-} from './organization';
+} from './company';
 
-export { ROLE_NAMES, DEFAULT_COMPANY_SETTINGS, DEFAULT_DATA_SHARING } from './organization';
+export { ROLE_NAMES, DEFAULT_COMPANY_SETTINGS, DEFAULT_DATA_SHARING } from './company';
 
 // Core business types  
 export * from './settings-extended';

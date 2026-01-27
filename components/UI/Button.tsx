@@ -25,20 +25,14 @@ const Button: React.FC<ButtonProps> = ({
   const baseStyles = "inline-flex items-center justify-center font-black uppercase tracking-widest transition-all duration-200 active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none btn-ripple touch-feedback";
 
   const variants = {
-    primary: theme === 'light'
-      ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/20 hover:from-amber-600 hover:to-orange-600"
-      : "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-900/30 hover:from-indigo-500 hover:to-purple-500",
+    primary: "btn-primary-dynamic shadow-lg shadow-primary/20",
     secondary: theme === 'light'
       ? "bg-slate-100 text-slate-700 hover:bg-slate-200"
-      : "bg-indigo-900/50 text-indigo-200 hover:bg-indigo-800/50",
-    danger: "bg-gradient-to-r from-rose-500 to-pink-500 text-white shadow-lg shadow-rose-500/20 hover:from-rose-600 hover:to-pink-600",
-    success: "bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-lg shadow-emerald-500/20 hover:from-emerald-600 hover:to-teal-600",
-    outline: theme === 'light'
-      ? "border border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-amber-200 hover:text-amber-600"
-      : "border border-indigo-700 text-indigo-300 hover:bg-indigo-900/50 hover:border-indigo-500",
-    ghost: theme === 'light'
-      ? "text-slate-500 hover:bg-slate-100"
-      : "text-indigo-400 hover:bg-indigo-900/30"
+      : "bg-slate-800 text-slate-200 hover:bg-slate-700",
+    danger: "bg-red-600 text-white shadow-lg shadow-red-500/20 hover:bg-red-700",
+    success: "bg-emerald-600 text-white shadow-lg shadow-emerald-500/20 hover:bg-emerald-700",
+    outline: "border border-primary text-primary hover:bg-primary/5",
+    ghost: "text-primary hover:bg-primary/5"
   };
 
   // Improved sizes for better touch targets (minimum 44px height)

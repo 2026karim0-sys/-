@@ -3,7 +3,7 @@
  * نظام صلاحيات مبسط: مدير، محاسب، موظف، كاشير، مشاهد
  */
 
-import { UserRole } from './organization';
+import { UserRole } from './company';
 
 // الدور
 export interface Role {
@@ -210,10 +210,10 @@ export function hasPermission(
 // Legacy exports for backward compatibility
 // ==========================================
 
-export interface OrganizationMember {
+export interface CompanyMember {
     id: string;
     userId: string;
-    organizationId: string;
+    companyId: string;
     roleId: string;
     branchId: string;
     crossBranchPermissions: CrossBranchPermission[];

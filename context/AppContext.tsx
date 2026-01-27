@@ -67,7 +67,7 @@ const defaultSettings: AppSettings = {
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Use new hooks
-  const { theme, toggleTheme } = useTheme(); // Note: useTheme needs to provide theme string 'light'|'dark'
+  const { mode: theme, toggleMode: toggleTheme } = useTheme(); // Note: useTheme needs to provide theme string 'light'|'dark'
   const { notifications, showNotification, removeNotification } = useNotification();
   const { user, isAuthenticated, setUser, logout, language, setLanguage, t } = useUser();
 

@@ -2,7 +2,7 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { useSales } from '../context/SalesContext';
-import { useFinance } from '../context/FinanceContext';
+import { useFinanceSafe } from '../context/FinanceContext';
 import DataGrid from '../components/Grid/DataGrid';
 import Button from '../components/UI/Button';
 import CustomerStats from '../components/Customers/CustomerStats';
@@ -21,18 +21,7 @@ const Customers: React.FC = () => {
   const { showNotification } = useApp();
   const { customers, customerCategories, addCustomer, updateCustomer, deleteCustomer, addCustomerCategory, loading } = useSales();
 
-  // Loading Guard
-  if (loading) {
-    return <LoadingScreen />;
-  }
-
-  const handleDelete = (id: string) => {
-    if (window.confirm('هل أنت متأكد من حذف هذا العميل؟ لا يمكن التراجع عن هذا الإجراء.')) {
-      deleteCustomer(id);
-      showNotification('تم حذف العميل بنجاح', 'info');
-    }
-  };
-  const { transactions } = useFinance();
+  const { transactions } = useFinanceSafe();
 
   const [activeTab, setActiveTab] = useState<'all' | 'statements' | 'loyalty'>('all');
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -61,6 +50,11 @@ const Customers: React.FC = () => {
     );
   }, [customers, searchQuery]);
 
+  // Loading Guard - Moved after hooks
+  if (loading) {
+    return <LoadingScreen />;
+  }
+
   const handleEdit = (customer: Customer) => {
     setEditingCustomer(customer);
     setIsFormOpen(true);
@@ -74,6 +68,12 @@ const Customers: React.FC = () => {
   const handleViewCategoryList = (cat: string) => {
     setSelectedCategory(cat);
     setIsCatListOpen(true);
+  };
+
+  const handleDelete = async (id: string) => {
+    if (window.confirm('هل أنت متأكد من حذف هذا العميل؟')) {
+      await deleteCustomer(id);
+    }
   };
 
   const columns = {
@@ -130,7 +130,7 @@ const Customers: React.FC = () => {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`px-4 py-2 text-[10px] font-black flex items-center gap-2 transition-all ${activeTab === tab.id ? 'bg-primary text-white shadow-lg shadow-primary/20' : 'text-slate-500 hover:text-primary hover:bg-slate-50 dark:hover:bg-slate-800'
+              className={`px-4 py-2 text-[10px] font-black flex items-center gap-2 transition-all ${activeTab === tab.id ? 'active-tab-dynamic scale-[1.02]' : 'text-slate-500 hover:text-primary hover:bg-slate-50 dark:hover:bg-slate-800'
                 }`}
             >
               <tab.icon size={12} /> {tab.label}
@@ -153,7 +153,7 @@ const Customers: React.FC = () => {
           {activeTab === 'loyalty' ? (
             <Button variant="secondary" size="sm" icon={<Settings2 size={14} />} onClick={() => setIsCatManagerOpen(true)}>الإدارة</Button>
           ) : (
-            <Button variant="primary" size="sm" icon={<Plus size={14} />} onClick={() => { setEditingCustomer(null); setIsFormOpen(true); }}>
+            <Button variant="primary" size="sm" icon={<Plus size={14} />} onClick={() => { setEditingCustomer(null); setIsFormOpen(true); }} className="btn-primary-dynamic">
               إضافة عميل
             </Button>
           )}
@@ -224,9 +224,12 @@ const Customers: React.FC = () => {
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
         categories={customerCategories}
-        onSave={(c) => {
-          if (editingCustomer) { updateCustomer(c); showNotification('تم تحديث البيانات'); }
-          else { addCustomer(c); showNotification('تم إضافة العميل'); }
+        onSave={async (c) => {
+          if (editingCustomer) {
+            await updateCustomer(c);
+          } else {
+            await addCustomer(c);
+          }
         }}
         initialData={editingCustomer}
       />

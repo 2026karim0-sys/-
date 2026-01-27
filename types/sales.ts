@@ -85,6 +85,17 @@ export interface Sale {
 }
 
 /**
+ * عنصر فاتورة بيع (UI)
+ */
+export interface SaleItemUI extends SaleItem {
+    saleId?: string;
+    productId?: string | null;
+    productName?: string;
+    unitPrice?: number;
+    taxRate?: number;
+}
+
+/**
  * Helper type for UI (camelCase aliases)
  */
 export interface SaleUI extends Sale {
@@ -107,6 +118,12 @@ export interface SaleUI extends Sale {
     customerName?: string;
     saleCurrency?: string;
     baseGrandTotal?: number;
+
+    // UI Aliases that might not be in base Sale
+    companyId?: string;
+
+    // Override items with UI version
+    items?: SaleItemUI[];
 }
 
 /**

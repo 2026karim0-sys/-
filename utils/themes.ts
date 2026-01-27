@@ -59,6 +59,119 @@ export interface PremiumTheme {
 // ===== الثيمات المُعرفة =====
 
 export const premiumThemes: PremiumTheme[] = [
+    // ========================================
+    // LIGHT MODE THEMES - ثيمات الوضع النهاري
+    // ========================================
+
+    // 1. Classic Beige - بيج كلاسيكي
+    {
+        id: 'classic-beige',
+        name: 'Classic Beige',
+        nameAr: 'بيج كلاسيكي',
+        description: 'تصميم أنيق بألوان بيج دافئة',
+        mode: 'light',
+        colors: {
+            primary: '#b5a387',
+            primaryLight: '#c9bca5',
+            primaryDark: '#9d8a6d',
+            bgPrimary: '#faf8f5',
+            bgSecondary: '#f5f1ea',
+            bgTertiary: '#ebe5d9',
+            bgCard: '#ffffff',
+            bgHover: '#f5f1ea',
+            textPrimary: '#2d261e',
+            textSecondary: '#5a4d3c',
+            textMuted: '#857358',
+            border: '#ddd4c3',
+            borderLight: '#ebe5d9',
+            borderFocus: '#b5a387',
+            success: '#059669',
+            warning: '#d97706',
+            error: '#dc2626',
+            info: '#0284c7',
+            glow: 'rgba(181, 163, 135, 0.2)',
+            shadow: 'rgba(45, 38, 30, 0.1)',
+            gradient: 'linear-gradient(135deg, #f5f1ea 0%, #faf8f5 100%)',
+            accent: '#9d8a6d',
+            accentLight: '#b5a387'
+        },
+        preview: { primary: '#faf8f5', secondary: '#b5a387', accent: '#9d8a6d' }
+    },
+
+    // 2. Clean White - أبيض نظيف
+    {
+        id: 'clean-white',
+        name: 'Clean White',
+        nameAr: 'أبيض نظيف',
+        description: 'تصميم عصري ونظيف',
+        mode: 'light',
+        colors: {
+            primary: '#3b82f6',
+            primaryLight: '#60a5fa',
+            primaryDark: '#2563eb',
+            bgPrimary: '#ffffff',
+            bgSecondary: '#f8fafc',
+            bgTertiary: '#f1f5f9',
+            bgCard: '#ffffff',
+            bgHover: '#f1f5f9',
+            textPrimary: '#0f172a',
+            textSecondary: '#475569',
+            textMuted: '#94a3b8',
+            border: '#e2e8f0',
+            borderLight: '#f1f5f9',
+            borderFocus: '#3b82f6',
+            success: '#10b981',
+            warning: '#f59e0b',
+            error: '#ef4444',
+            info: '#0ea5e9',
+            glow: 'rgba(59, 130, 246, 0.15)',
+            shadow: 'rgba(15, 23, 42, 0.08)',
+            gradient: 'linear-gradient(135deg, #f8fafc 0%, #ffffff 100%)',
+            accent: '#0ea5e9',
+            accentLight: '#38bdf8'
+        },
+        preview: { primary: '#ffffff', secondary: '#3b82f6', accent: '#0ea5e9' }
+    },
+
+    // 3. Warm Cream - كريمي دافئ
+    {
+        id: 'warm-cream',
+        name: 'Warm Cream',
+        nameAr: 'كريمي دافئ',
+        description: 'ألوان كريمية مريحة للعين',
+        mode: 'light',
+        colors: {
+            primary: '#d97706',
+            primaryLight: '#f59e0b',
+            primaryDark: '#b45309',
+            bgPrimary: '#fffbeb',
+            bgSecondary: '#fef3c7',
+            bgTertiary: '#fde68a',
+            bgCard: '#ffffff',
+            bgHover: '#fef3c7',
+            textPrimary: '#78350f',
+            textSecondary: '#92400e',
+            textMuted: '#b45309',
+            border: '#fcd34d',
+            borderLight: '#fde68a',
+            borderFocus: '#d97706',
+            success: '#059669',
+            warning: '#d97706',
+            error: '#dc2626',
+            info: '#0284c7',
+            glow: 'rgba(217, 119, 6, 0.2)',
+            shadow: 'rgba(120, 53, 15, 0.1)',
+            gradient: 'linear-gradient(135deg, #fef3c7 0%, #fffbeb 100%)',
+            accent: '#ea580c',
+            accentLight: '#f97316'
+        },
+        preview: { primary: '#fffbeb', secondary: '#d97706', accent: '#ea580c' }
+    },
+
+    // ========================================
+    // DARK MODE THEMES - ثيمات الوضع الليلي
+    // ========================================
+
     // 1. Midnight Ocean - محيط منتصف الليل
     {
         id: 'midnight-ocean',
@@ -360,6 +473,11 @@ export const applyTheme = (theme: PremiumTheme): void => {
     root.style.setProperty('--theme-primary', colors.primary);
     root.style.setProperty('--theme-primary-light', colors.primaryLight);
     root.style.setProperty('--theme-primary-dark', colors.primaryDark);
+    root.style.setProperty('--theme-primary-50', colors.bgPrimary);
+    root.style.setProperty('--theme-primary-100', colors.bgSecondary);
+    root.style.setProperty('--theme-primary-200', colors.bgTertiary);
+    root.style.setProperty('--theme-primary-300', colors.borderLight);
+    root.style.setProperty('--theme-primary-400', colors.primaryLight);
 
     // الخلفيات
     root.style.setProperty('--theme-bg-primary', colors.bgPrimary);

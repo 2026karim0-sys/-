@@ -1,6 +1,6 @@
 /**
  * Database Types - أنواع قاعدة البيانات
- * مطابقة لـ schema_v2 في Supabase
+ * مطابقة لـ schema_v2 & 03_sales_purchases_schema في Supabase
  */
 
 // ========================================
@@ -30,10 +30,15 @@ export type PeriodStatus =
 
 export type DocumentStatus =
     | 'draft'
-    | 'confirmed'
-    | 'completed'
-    | 'cancelled'
-    | 'returned';
+    | 'posted'
+    | 'completed' // Added to support frontend usage
+    | 'void'
+    | 'paid'
+    | 'partial'
+    | 'sent'
+    | 'accepted'
+    | 'rejected'
+    | 'converted';
 
 export type StockMovementType =
     | 'purchase'
@@ -49,7 +54,7 @@ export type StockMovementType =
     | 'expired';
 
 export type VoucherType = 'receipt' | 'payment';
-export type PartyType = 'customer' | 'supplier' | 'other';
+export type PartyType = 'customer' | 'supplier' | 'both';
 
 // ========================================
 // PROFILES
@@ -57,6 +62,7 @@ export type PartyType = 'customer' | 'supplier' | 'other';
 
 export interface Profile {
     id: string;
+    company_id?: string;
     email: string;
     full_name: string;
     full_name_en?: string;
@@ -65,12 +71,6 @@ export interface Profile {
     preferred_language: 'ar' | 'en';
     timezone: string;
     is_active: boolean;
-    email_verified_at?: string;
-    phone_verified_at?: string;
-    last_login_at?: string;
-    last_active_at?: string;
-    login_count: number;
-    deleted_at?: string;
     created_at: string;
     updated_at: string;
 }
@@ -79,69 +79,94 @@ export interface Profile {
 // ORGANIZATIONS
 // ========================================
 
-export interface Organization {
+export interface Company {
     id: string;
     name: string;
     name_en?: string;
-    legal_name?: string;
-    tax_number?: string;
-    commercial_register?: string;
     logo_url?: string;
     owner_id: string;
     default_currency: string;
-    fiscal_year_start: string;
-    timezone: string;
     is_active: boolean;
-    subscription_plan: string;
-    subscription_expires_at?: string;
-    deleted_at?: string;
+    settings?: Record<string, any>;
     created_at: string;
     updated_at: string;
 }
 
 // ========================================
-// BRANCHES
+// WAREHOUSES & BRANCHES
 // ========================================
 
-export interface Branch {
+export interface Warehouse {
     id: string;
-    organization_id: string;
+    company_id: string;
+    branch_id: string;
     name: string;
     name_en?: string;
     code: string;
-    address?: string;
-    city?: string;
-    country: string;
-    postal_code?: string;
-    phone?: string;
-    email?: string;
-    manager_id?: string;
     is_main: boolean;
     is_active: boolean;
-    deleted_at?: string;
     created_at: string;
     updated_at: string;
 }
 
-// ========================================
-// FISCAL PERIODS
-// ========================================
-
-export interface FiscalPeriod {
+export interface Branch {
     id: string;
-    organization_id: string;
+    company_id: string;
     name: string;
+    name_en?: string;
     code: string;
-    fiscal_year: number;
-    period_number: number;
-    start_date: string;
-    end_date: string;
-    status: PeriodStatus;
-    closed_at?: string;
-    closed_by?: string;
+    is_main: boolean;
+    is_active: boolean;
+    address?: string;
+    phone?: string;
     created_at: string;
     updated_at: string;
 }
+
+// ========================================
+// PARTNERS (Customers & Suppliers)
+// ========================================
+
+export interface Partner {
+    id: string;
+    company_id: string;
+    branch_id?: string;
+
+    name: string;
+    name_ar?: string;
+    name_en?: string;
+
+    type: PartyType;
+
+    // Contact
+    phone?: string;
+    mobile?: string;
+    email?: string;
+    website?: string;
+
+    // Address
+    address?: string;
+    city?: string;
+    country?: string; // Optional in DB
+    postal_code?: string;
+
+    // Financials
+    tax_number?: string;
+    commercial_register?: string;
+    credit_limit?: number; // Optional in DB (default 0)
+    current_balance?: number; // Optional (default 0)
+
+    payment_terms?: number; // Optional (default 0)
+    is_active?: boolean; // Optional (default true)
+    notes?: string;
+
+    created_at: string;
+    updated_at: string;
+}
+
+// Alias for legacy code compatibility
+export type Customer = Partner;
+export type Supplier = Partner;
 
 // ========================================
 // ACCOUNTS (Chart of Accounts)
@@ -149,23 +174,17 @@ export interface FiscalPeriod {
 
 export interface Account {
     id: string;
-    organization_id: string;
+    company_id: string;
     parent_id?: string;
-    level: number;
-    path?: string;
     code: string;
     name: string;
     name_en?: string;
-    description?: string;
     account_type: AccountType;
-    is_header: boolean;
-    is_system: boolean;
-    currency: string;
+    level: number;
     is_active: boolean;
-    allow_manual_entry: boolean;
+    allow_transactions: boolean; // Renamed from allow_manual_entry in schema
     current_balance: number;
-    balance_updated_at?: string;
-    deleted_at?: string;
+    description?: string;
     created_at: string;
     updated_at: string;
 }
@@ -176,25 +195,16 @@ export interface Account {
 
 export interface JournalEntry {
     id: string;
-    organization_id: string;
-    branch_id: string;
-    fiscal_period_id: string;
-    entry_number: string;
-    reference_number?: string;
+    company_id: string;
     entry_date: string;
     description: string;
-    notes?: string;
-    source_type?: string;
-    source_id?: string;
+    reference_type?: string;
+    reference_id?: string;
+    reference_number?: string;
     status: EntryStatus;
-    approved_at?: string;
-    approved_by?: string;
+    total_debit: number;
+    total_credit: number;
     posted_at?: string;
-    posted_by?: string;
-    voided_at?: string;
-    voided_by?: string;
-    void_reason?: string;
-    created_by: string;
     created_at: string;
     updated_at: string;
 }
@@ -205,135 +215,98 @@ export interface JournalEntryLine {
     account_id: string;
     debit_amount: number;
     credit_amount: number;
-    currency: string;
-    exchange_rate: number;
-    debit_amount_base: number;
-    credit_amount_base: number;
     description?: string;
-    cost_center_id?: string;
-    line_order: number;
+    party_type?: string;
+    party_id?: string;
+    line_number: number;
     created_at: string;
 }
 
 // ========================================
-// CATEGORIES
-// ========================================
-
-export interface Category {
-    id: string;
-    organization_id: string;
-    parent_id?: string;
-    name: string;
-    name_en?: string;
-    code?: string;
-    description?: string;
-    sort_order: number;
-    is_active: boolean;
-    deleted_at?: string;
-    created_at: string;
-    updated_at: string;
-}
-
-// ========================================
-// PRODUCTS
+// PRODUCTS & INVENTORY
 // ========================================
 
 export interface Product {
     id: string;
-    organization_id: string;
-    category_id?: string;
-    name: string;
-    name_en?: string;
-    sku: string;
+    company_id: string;
+
+    part_number: string;
+    sku?: string;
     barcode?: string;
+
+    name: string;     // Usually English name or Primary Name
+    name_ar?: string; // Arabic Name (Added per user request)
+    name_en?: string; // Explicit English Name
+
+    brand_id?: string;
+    type_id?: string;
+    category_id?: string;
+
     description?: string;
     unit: string;
-    unit_en?: string;
     cost_price: number;
     sale_price: number;
     min_sale_price: number;
-    tax_rate: number;
-    is_taxable: boolean;
+
     track_inventory: boolean;
     min_stock_level: number;
     max_stock_level?: number;
-    reorder_point: number;
+
     is_active: boolean;
     is_service: boolean;
     image_url?: string;
-    deleted_at?: string;
+
+    created_at: string;
+    updated_at: string;
+}
+
+// Legacy Category (optional, preferring product_types/categories from schema)
+export interface Category {
+    id: string;
+    company_id: string;
+    parent_id?: string;
+    name: string;
+    name_en?: string;
+    code?: string;
+    is_active: boolean;
     created_at: string;
     updated_at: string;
 }
 
 export interface ProductStock {
     id: string;
-    organization_id: string;
+    company_id: string;
     branch_id: string;
+    warehouse_id: string;
     product_id: string;
+
     quantity: number;
     reserved_quantity: number;
     available_quantity: number;
     average_cost: number;
-    last_cost: number;
-    last_movement_at?: string;
+
     last_count_at?: string;
     created_at: string;
     updated_at: string;
 }
 
-// ========================================
-// CUSTOMERS
-// ========================================
-
-export interface Customer {
+export interface StockMovement {
     id: string;
-    organization_id: string;
-    branch_id?: string;
-    code?: string;
-    name: string;
-    name_en?: string;
-    phone?: string;
-    phone2?: string;
-    email?: string;
-    address?: string;
-    city?: string;
-    country: string;
-    tax_number?: string;
-    credit_limit: number;
-    payment_terms: number;
-    account_id?: string;
-    is_active: boolean;
-    deleted_at?: string;
-    created_at: string;
-    updated_at: string;
-}
+    company_id: string;
+    branch_id: string;
+    warehouse_id: string;
+    product_id: string;
 
-// ========================================
-// SUPPLIERS
-// ========================================
+    movement_type: StockMovementType;
+    quantity: number;
+    cost_price: number;
 
-export interface Supplier {
-    id: string;
-    organization_id: string;
-    branch_id?: string;
-    code?: string;
-    name: string;
-    name_en?: string;
-    phone?: string;
-    phone2?: string;
-    email?: string;
-    contact_person?: string;
-    address?: string;
-    city?: string;
-    country: string;
-    tax_number?: string;
-    payment_terms: number;
-    account_id?: string;
-    is_active: boolean;
-    deleted_at?: string;
+    reference_type?: string;
+    reference_id?: string;
+    description?: string;
+
+    created_by?: string;
     created_at: string;
-    updated_at: string;
 }
 
 // ========================================
@@ -342,51 +315,58 @@ export interface Supplier {
 
 export interface Sale {
     id: string;
-    organization_id: string;
+    company_id: string;
     branch_id: string;
-    fiscal_period_id?: string;
+    customer_id: string;
+    warehouse_id?: string;
+
     invoice_number: string;
-    reference_number?: string;
-    customer_id?: string;
-    customer_name?: string;
-    invoice_date: string;
+    invoice_type?: 'invoice' | 'credit_note';
+    date: string;
     due_date?: string;
+
     subtotal: number;
-    discount_amount: number;
-    discount_percent: number;
-    tax_amount: number;
-    total_amount: number;
-    payment_method: string;
+    tax_total: number;
+    discount_total: number;
+    grand_total: number;
     paid_amount: number;
     remaining_amount: number;
+
+    currency_code: string;
+    exchange_rate: number;
+
     status: DocumentStatus;
-    journal_entry_id?: string;
+    payment_method: string;
+
     notes?: string;
-    internal_notes?: string;
+    terms?: string;
+
     created_by: string;
-    deleted_at?: string;
+    updated_by?: string;
     created_at: string;
     updated_at: string;
+
+    // UI Helpers (Joined fields)
+    customer?: Partner;
     items?: SaleItem[];
 }
 
 export interface SaleItem {
     id: string;
     sale_id: string;
+    company_id: string;
+
     product_id?: string;
     product_name: string;
-    product_sku?: string;
+
     quantity: number;
-    unit: string;
     unit_price: number;
-    cost_price: number;
-    discount_amount: number;
-    discount_percent: number;
     tax_rate: number;
+
+    subtotal: number;
     tax_amount: number;
-    line_total: number;
-    line_order: number;
-    notes?: string;
+    total: number;
+
     created_at: string;
 }
 
@@ -396,104 +376,61 @@ export interface SaleItem {
 
 export interface Purchase {
     id: string;
-    organization_id: string;
+    company_id: string;
     branch_id: string;
-    fiscal_period_id?: string;
-    invoice_number?: string;
+    supplier_id: string;
+    warehouse_id?: string;
+
+    bill_number?: string;
     supplier_invoice_number?: string;
-    supplier_id?: string;
-    supplier_name?: string;
-    invoice_date: string;
+    supplier_invoice_ref?: string; // Added
+
+    date: string;
     due_date?: string;
+
     subtotal: number;
-    discount_amount: number;
-    discount_percent: number;
-    tax_amount: number;
-    total_amount: number;
-    payment_method: string;
+    tax_total: number;
+    discount_total: number;
+    shipping_cost: number; // Added
+    grand_total: number;
     paid_amount: number;
     remaining_amount: number;
+
+    currency_code: string;
+    exchange_rate: number;
+
     status: DocumentStatus;
-    journal_entry_id?: string;
+    payment_method: string;
+
     notes?: string;
+
     created_by: string;
-    deleted_at?: string;
+    updated_by?: string;
     created_at: string;
     updated_at: string;
+
+    // UI Helpers
+    supplier?: Partner;
     items?: PurchaseItem[];
 }
 
 export interface PurchaseItem {
     id: string;
     purchase_id: string;
-    product_id?: string;
+    company_id: string;
+
+    product_id?: string | null;
     product_name: string;
-    product_sku?: string;
+
     quantity: number;
-    received_quantity: number;
-    unit: string;
     unit_price: number;
-    discount_amount: number;
-    discount_percent: number;
     tax_rate: number;
-    tax_amount: number;
-    line_total: number;
-    line_order: number;
-    notes?: string;
+
+    subtotal?: number;
+    tax_amount?: number;
+    total?: number;
+
     created_at: string;
-}
-
-// ========================================
-// STOCK MOVEMENTS
-// ========================================
-
-export interface StockMovement {
-    id: string;
-    organization_id: string;
-    branch_id: string;
-    product_id: string;
-    movement_type: StockMovementType;
-    source_type?: string;
-    source_id?: string;
-    source_number?: string;
-    quantity: number;
-    unit_cost: number;
-    total_cost: number;
-    balance_after?: number;
-    movement_date: string;
-    notes?: string;
-    created_by?: string;
-    created_at: string;
-}
-
-// ========================================
-// EXPENSES
-// ========================================
-
-export interface Expense {
-    id: string;
-    organization_id: string;
-    branch_id: string;
-    fiscal_period_id?: string;
-    expense_number?: string;
-    expense_account_id?: string;
-    description: string;
-    amount: number;
-    tax_amount: number;
-    payment_method: string;
-    payment_account_id?: string;
-    expense_date: string;
-    beneficiary_name?: string;
-    beneficiary_type?: string;
-    beneficiary_id?: string;
-    attachment_url?: string;
-    status: DocumentStatus;
-    journal_entry_id?: string;
-    notes?: string;
-    created_by: string;
-    deleted_at?: string;
-    created_at: string;
-    updated_at: string;
 }
 
 // ========================================
@@ -502,47 +439,90 @@ export interface Expense {
 
 export interface Voucher {
     id: string;
-    organization_id: string;
+    company_id: string;
     branch_id: string;
-    fiscal_period_id?: string;
-    voucher_type: VoucherType;
-    voucher_number: string;
-    party_type?: PartyType;
-    party_id?: string;
-    party_name?: string;
+
+    type: VoucherType;
+    number: string;
+    date: string;
+
+    partner_id?: string;
     amount: number;
     payment_method: string;
-    payment_account_id?: string;
-    reference_type?: string;
-    reference_id?: string;
     reference_number?: string;
-    voucher_date: string;
-    status: DocumentStatus;
-    journal_entry_id?: string;
+
+    account_id?: string; // Treasury/Bank Account
+
     description?: string;
     notes?: string;
+    status: DocumentStatus;
+
     created_by: string;
-    deleted_at?: string;
     created_at: string;
     updated_at: string;
 }
 
 // ========================================
-// CURRENCIES
+// QUOTATIONS
 // ========================================
 
-export interface Currency {
-    code: string;
-    name: string;
-    name_en: string;
-    symbol: string;
-    decimal_places: number;
-    is_active: boolean;
+export interface Quotation {
+    id: string;
+    company_id: string;
+    branch_id: string;
+    customer_id: string;
+
+    quotation_number: string;
+    date: string;
+    expiry_date?: string;
+
+    subtotal: number;
+    tax_total: number;
+    discount_total: number;
+    grand_total: number;
+
+    status: DocumentStatus;
+    notes?: string;
+    terms?: string;
+
+    created_by: string;
+    created_at: string;
+    updated_at: string;
+
+    // UI Helpers
+    customer?: Partner;
+    items?: QuotationItem[];
 }
+
+export interface QuotationItem {
+    id: string;
+    quotation_id: string;
+    company_id: string;
+
+    product_id?: string;
+    product_name: string;
+
+    quantity: number;
+    unit_price: number;
+    tax_rate: number;
+
+    subtotal: number;
+    tax_amount: number;
+    total: number;
+
+    created_at: string;
+}
+
+// ========================================
+// HELPERS
+// ========================================
+
+export type InsertType<T> = Omit<T, 'id' | 'created_at' | 'updated_at'> & { id?: string };
+export type UpdateType<T> = Partial<Omit<T, 'id' | 'created_at' | 'company_id'>>;
 
 export interface ExchangeRate {
     id: string;
-    organization_id?: string;
+    company_id: string;
     from_currency: string;
     to_currency: string;
     rate: number;
@@ -550,34 +530,25 @@ export interface ExchangeRate {
     created_at: string;
 }
 
-// ========================================
-// ORGANIZATION MEMBERS
-// ========================================
-
-export interface OrganizationMember {
+export interface FiscalPeriod {
     id: string;
-    user_id: string;
-    organization_id: string;
-    branch_id?: string;
-    role: string;
-    custom_permissions: string[];
-    is_owner: boolean;
+    company_id: string;
+    name: string;
+    start_date: string;
+    end_date: string;
     is_active: boolean;
-    joined_at: string;
-    last_active_at?: string;
-    deleted_at?: string;
+    is_closed: boolean;
+    created_at: string;
+}
+
+export interface Unit {
+    id: string;
+    company_id: string;
+    name: string;
+    name_en?: string;
+    base_unit_id?: string;
+    conversion_factor?: number;
+    is_active: boolean; // Assumed
     created_at: string;
     updated_at: string;
 }
-
-// ========================================
-// HELPERS
-// ========================================
-
-// نوع للإدخال (بدون الحقول التلقائية)
-export type InsertType<T> = Omit<T, 'id' | 'created_at' | 'updated_at'> & {
-    id?: string;
-};
-
-// نوع للتحديث
-export type UpdateType<T> = Partial<Omit<T, 'id' | 'created_at' | 'organization_id'>>;

@@ -110,16 +110,16 @@ const BackupSettings: React.FC = () => {
                     {/* Export Settings */}
                     <button
                         onClick={handleExportSettings}
-                        className="flex items-center gap-3 p-4 rounded-2xl border border-gray-200 dark:border-gray-700 hover:border-primary hover:bg-primary/5 transition-all group"
+                        className="flex items-center gap-3 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-primary hover:bg-primary/5 transition-all group bg-white dark:bg-slate-900"
                     >
-                        <div className="w-12 h-12 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-500 group-hover:scale-110 transition-transform">
+                        <div className="w-12 h-12 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform">
                             <FileJson size={24} />
                         </div>
                         <div className="text-start">
-                            <p className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                            <p className="text-sm font-bold text-slate-900 dark:text-white">
                                 تصدير الإعدادات
                             </p>
-                            <p className="text-[10px] text-gray-500">
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400">
                                 ملف JSON صغير
                             </p>
                         </div>
@@ -129,9 +129,9 @@ const BackupSettings: React.FC = () => {
                     <button
                         onClick={handleExportAllData}
                         disabled={exporting}
-                        className="flex items-center gap-3 p-4 rounded-2xl border border-gray-200 dark:border-gray-700 hover:border-green-500 hover:bg-green-50 dark:hover:bg-green-900/10 transition-all group disabled:opacity-50"
+                        className="flex items-center gap-3 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-primary hover:bg-primary/5 transition-all group disabled:opacity-50 bg-white dark:bg-slate-900"
                     >
-                        <div className="w-12 h-12 rounded-xl bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-500 group-hover:scale-110 transition-transform">
+                        <div className="w-12 h-12 rounded-xl bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-600 dark:text-green-400 group-hover:scale-110 transition-transform">
                             {exporting ? (
                                 <RefreshCw size={24} className="animate-spin" />
                             ) : (
@@ -139,45 +139,45 @@ const BackupSettings: React.FC = () => {
                             )}
                         </div>
                         <div className="text-start">
-                            <p className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                            <p className="text-sm font-bold text-slate-900 dark:text-white">
                                 تصدير كامل
                             </p>
-                            <p className="text-[10px] text-gray-500">
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400">
                                 جميع البيانات والإعدادات
                             </p>
                         </div>
                     </button>
 
                     {/* Import Settings */}
-                    <label className="flex items-center gap-3 p-4 rounded-2xl border border-gray-200 dark:border-gray-700 hover:border-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/10 transition-all cursor-pointer group">
+                    <label className="flex items-center gap-3 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/10 transition-all cursor-pointer group bg-white dark:bg-slate-900">
                         <input
                             type="file"
                             accept=".json"
                             onChange={handleImportSettings}
                             className="hidden"
                         />
-                        <div className="w-12 h-12 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-amber-500 group-hover:scale-110 transition-transform">
+                        <div className="w-12 h-12 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-amber-600 dark:text-amber-400 group-hover:scale-110 transition-transform">
                             <Upload size={24} />
                         </div>
                         <div className="text-start">
-                            <p className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                            <p className="text-sm font-bold text-slate-900 dark:text-white">
                                 استيراد الإعدادات
                             </p>
-                            <p className="text-[10px] text-gray-500">
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400">
                                 من ملف JSON
                             </p>
                         </div>
                     </label>
 
                     {/* Import All Data */}
-                    <label className="flex items-center gap-3 p-4 rounded-2xl border border-gray-200 dark:border-gray-700 hover:border-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 transition-all cursor-pointer group">
+                    <label className="flex items-center gap-3 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 transition-all cursor-pointer group bg-white dark:bg-slate-900">
                         <input
                             type="file"
                             accept=".json"
                             onChange={handleImportAllData}
                             className="hidden"
                         />
-                        <div className="w-12 h-12 rounded-xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center text-red-500 group-hover:scale-110 transition-transform">
+                        <div className="w-12 h-12 rounded-xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center text-red-600 dark:text-red-400 group-hover:scale-110 transition-transform">
                             {importing ? (
                                 <RefreshCw size={24} className="animate-spin" />
                             ) : (
@@ -185,10 +185,10 @@ const BackupSettings: React.FC = () => {
                             )}
                         </div>
                         <div className="text-start">
-                            <p className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                            <p className="text-sm font-bold text-slate-900 dark:text-white">
                                 استيراد كامل
                             </p>
-                            <p className="text-[10px] text-red-500">
+                            <p className="text-[10px] text-red-600 dark:text-red-400 font-bold">
                                 ⚠️ سيستبدل جميع البيانات
                             </p>
                         </div>
@@ -315,8 +315,8 @@ const BackupSettings: React.FC = () => {
                             >
                                 <div className="flex items-center gap-3">
                                     <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${b.location === 'cloud'
-                                            ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-500'
-                                            : 'bg-gray-200 dark:bg-gray-700 text-gray-500'
+                                        ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-500'
+                                        : 'bg-gray-200 dark:bg-gray-700 text-gray-500'
                                         }`}>
                                         {b.location === 'cloud' ? <Cloud size={16} /> : <HardDrive size={16} />}
                                     </div>
@@ -335,8 +335,8 @@ const BackupSettings: React.FC = () => {
                                         <Shield size={14} className="text-green-500" />
                                     )}
                                     <span className={`text-[10px] px-2 py-0.5 rounded-full ${b.type === 'auto'
-                                            ? 'bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400'
-                                            : 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400'
+                                        ? 'bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400'
+                                        : 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400'
                                         }`}>
                                         {b.type === 'auto' ? 'تلقائي' : 'يدوي'}
                                     </span>

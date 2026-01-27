@@ -4,7 +4,7 @@
  */
 
 import { supabase, generateUUID, getCurrentTimestamp, currentStorageMode } from '../../lib/supabaseClient';
-import { UserRole, CompanyMembership, UserProfile } from '../../types/organization';
+import { UserRole, CompanyMembership, UserProfile } from '../../types/company';
 import { getLocalMemberships, saveLocalMemberships } from './localStorageHelpers';
 
 /**

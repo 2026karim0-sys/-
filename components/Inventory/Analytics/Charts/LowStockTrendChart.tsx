@@ -17,7 +17,7 @@ const LowStockTrendChart: React.FC<LowStockTrendChartProps> = ({ data }) => {
                 <h3 className={`text-sm font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>أصناف أوشكت على النفاد</h3>
                 <span className="text-[10px] bg-red-100 text-red-600 px-2 py-1 rounded-full font-bold">أقل من الحد الأدنى</span>
             </div>
-            <div className="h-[300px] w-full" dir="ltr">
+            <div style={{ width: '100%', height: 400 }} dir="ltr">
                 <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data} layout="vertical" margin={{ top: 5, right: 30, left: 40, bottom: 5 }}>
                         <XAxis type="number" hide />

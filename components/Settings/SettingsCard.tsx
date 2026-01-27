@@ -26,21 +26,21 @@ const SettingsCard: React.FC<SettingsCardProps> = ({
     actions
 }) => {
     return (
-        <div className={`bg-white dark:bg-gray-900 rounded-3xl p-6 shadow-sm border border-gray-100 dark:border-gray-800 ${className}`}>
+        <div className={`bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-soft border border-slate-200 dark:border-slate-800 ${className}`}>
             {/* Header */}
             <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
                     {Icon && (
-                        <div className={`p-2 rounded-xl bg-gray-50 dark:bg-gray-800 ${iconColor}`}>
+                        <div className={`p-2 rounded-xl bg-slate-100 dark:bg-slate-800 ${iconColor}`}>
                             <Icon size={18} />
                         </div>
                     )}
                     <div>
-                        <h3 className="text-sm font-black text-gray-900 dark:text-gray-100">
+                        <h3 className="text-sm font-black text-slate-900 dark:text-white">
                             {title}
                         </h3>
                         {description && (
-                            <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
                                 {description}
                             </p>
                         )}

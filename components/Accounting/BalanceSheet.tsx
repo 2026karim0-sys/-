@@ -7,7 +7,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { useOrganization } from '../../context/OrganizationContext';
+import { useCompany } from '../../context/CompanyContext';
 import { AccountingService } from '../../services/accountingService';
 // Removed invalid import from src/domain
 import Button from '../UI/Button';
@@ -65,7 +65,7 @@ const calculateBalanceSheet = (data: any[]): BalanceSheetResult => {
 
 const BalanceSheet: React.FC = () => {
     const { t } = useApp();
-    const { company } = useOrganization();
+    const { activeCompany: company } = useCompany();
 
     // State
     const [loading, setLoading] = useState(false);

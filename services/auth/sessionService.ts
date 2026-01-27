@@ -1,51 +1,27 @@
 /**
- * Session Service - خدمة الجلسات
- * إدارة جلسات المستخدم الحالي
+ * Session Service - خدمة الجلسة
+ * واجهة للتوافق مع الكود القديم الذي يعتمد على sessionService
+ * يعتمد الآن على authService المركزي
  */
 
-import { supabase } from '../../lib/supabaseClient';
-import { AuthUser } from '../../types/auth';
-import { mapUserToAuthUser } from './authHelpers';
+import { authService, Session } from './authService';
+import { User } from '../../types';
 
 /**
  * الحصول على المستخدم الحالي
  */
-export const getCurrentUser = async (): Promise<AuthUser | null> => {
-    try {
-        const { data } = await supabase.auth.getUser();
-        if (!data?.user) return null;
-        return await mapUserToAuthUser(data.user);
-    } catch {
-        return null;
-    }
+export const getCurrentUser = async (): Promise<User | null> => {
+    return authService.getUser();
 };
 
 /**
  * الحصول على الجلسة الحالية
  */
-export const getSession = async () => {
-    const { data } = await supabase.auth.getSession();
-    return data?.session || null;
-};
-
-/**
- * الاستماع لتغييرات حالة المصادقة
- */
-export const onAuthStateChange = (callback: (user: AuthUser | null) => void) => {
-    return supabase.auth.onAuthStateChange(async (event: string, session: any) => {
-        if (session?.user) {
-            const user = await mapUserToAuthUser(session.user);
-            callback(user);
-        } else {
-            callback(null);
-        }
-    });
+export const getSession = async (): Promise<Session | null> => {
+    return authService.getSession();
 };
 
 export const sessionService = {
     getCurrentUser,
-    getSession,
-    onAuthStateChange
+    getSession
 };
-
-export default sessionService;

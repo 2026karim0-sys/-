@@ -18,22 +18,6 @@ const Sales: React.FC = () => {
   // إضافة قيم افتراضية آمنة لمنع الأخطاء
   const { sales = [], addSale, updateSale, deleteSale, salesReturns = [], loading } = useSales();
 
-  // Loading Guard
-  if (loading) {
-    return <LoadingScreen />;
-  }
-
-  const handleEditSale = (sale: Sale) => {
-    setSelectedSale(sale);
-    setIsFormOpen(true);
-  };
-
-  const handleDeleteSale = (id: string) => {
-    deleteSale(id);
-    // Notification is handled in context, but adding extra feedback here if context doesn't trigger ui immediately
-    // showNotification('تم حذف الفاتورة بنجاح', 'info'); 
-  };
-
   // State
   const [activeTab, setActiveTab] = useState<'all' | 'credit' | 'analytics' | 'returns'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -45,6 +29,15 @@ const Sales: React.FC = () => {
   const [isReturnFormOpen, setIsReturnFormOpen] = useState(false);
   const [isReturnDetailOpen, setIsReturnDetailOpen] = useState(false);
   const [selectedReturn, setSelectedReturn] = useState<SaleReturn | null>(null);
+
+  const handleEditSale = (sale: Sale) => {
+    setSelectedSale(sale);
+    setIsFormOpen(true);
+  };
+
+  const handleDeleteSale = (id: string) => {
+    deleteSale(id);
+  };
 
   // Stats - Memoized
   const stats = useMemo(() => ({
@@ -82,6 +75,10 @@ const Sales: React.FC = () => {
     setSelectedReturn(ret);
     setIsReturnDetailOpen(true);
   };
+
+  // Loading Guard (Safe Position)
+  // Loading is now handled within the Grid/Stats components or via overlay
+  // if (loading) { return <LoadingScreen />; }
 
   if (activeTab === 'analytics') {
     return (

@@ -2,7 +2,7 @@
  * Profile Local Storage - التخزين المحلي للملفات الشخصية
  */
 
-import { UserProfile, CompanyMembership } from '../../types/organization';
+import { UserProfile, CompanyMembership } from '../../types/company';
 
 const PROFILES_KEY = 'alzhra_local_profiles';
 const MEMBERSHIPS_KEY = 'alzhra_local_memberships';

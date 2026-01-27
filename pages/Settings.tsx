@@ -48,41 +48,41 @@ const SETTINGS_SECTIONS: SettingsSection[] = [
     id: 'basic',
     label: 'أساسية',
     tabs: [
-      { id: 'company', label: 'الشركة', icon: Building2, color: 'text-blue-500', component: CompanySettings },
-      { id: 'branches', label: 'الفروع', icon: MapPin, color: 'text-red-500', component: BranchesManager },
-      { id: 'users', label: 'المستخدمين', icon: Shield, color: 'text-indigo-500', component: RolesManager },
-      { id: 'role', label: 'الدور الحالي', icon: Users, color: 'text-purple-500', component: RoleSwitcher }
+      { id: 'company', label: 'الشركة', icon: Building2, color: 'text-blue-600 dark:text-blue-400', component: CompanySettings },
+      { id: 'branches', label: 'الفروع', icon: MapPin, color: 'text-rose-600 dark:text-rose-400', component: BranchesManager },
+      { id: 'users', label: 'المستخدمين', icon: Shield, color: 'text-indigo-600 dark:text-indigo-400', component: RolesManager },
+      { id: 'role', label: 'الدور الحالي', icon: Users, color: 'text-violet-600 dark:text-violet-400', component: RoleSwitcher }
     ]
   },
   {
     id: 'financial',
     label: 'مالية',
     tabs: [
-      { id: 'fiscal', label: 'الفترات المالية', icon: Calendar, color: 'text-purple-500', component: FiscalPeriodsManager },
-      { id: 'currency', label: 'العملات', icon: Coins, color: 'text-yellow-500', component: CurrencyManager },
-      { id: 'operations', label: 'العمليات', icon: Receipt, color: 'text-green-500', component: OperationsSettings }
+      { id: 'fiscal', label: 'الفترات المالية', icon: Calendar, color: 'text-purple-600 dark:text-purple-400', component: FiscalPeriodsManager },
+      { id: 'currency', label: 'العملات', icon: Coins, color: 'text-amber-600 dark:text-amber-400', component: CurrencyManager },
+      { id: 'operations', label: 'العمليات', icon: Receipt, color: 'text-emerald-600 dark:text-emerald-400', component: OperationsSettings }
     ]
   },
   {
     id: 'customization',
     label: 'التخصيص',
     tabs: [
-      { id: 'theme', label: 'المظهر', icon: Palette, color: 'text-pink-500', component: ThemeCustomizer }
+      { id: 'theme', label: 'المظهر', icon: Palette, color: 'text-pink-600 dark:text-pink-400', component: ThemeCustomizer }
     ]
   },
   {
     id: 'integrations',
     label: 'التكاملات',
     tabs: [
-      { id: 'communications', label: 'التواصل', icon: MessageCircle, color: 'text-green-500', component: IntegrationsHub },
-      { id: 'webhooks', label: 'Webhooks', icon: Webhook, color: 'text-orange-500', component: WebhooksManager }
+      { id: 'communications', label: 'التواصل', icon: MessageCircle, color: 'text-teal-600 dark:text-teal-400', component: IntegrationsHub },
+      { id: 'webhooks', label: 'Webhooks', icon: Webhook, color: 'text-orange-600 dark:text-orange-400', component: WebhooksManager }
     ]
   },
   {
     id: 'system',
     label: 'النظام',
     tabs: [
-      { id: 'backup', label: 'النسخ الاحتياطي', icon: Database, color: 'text-cyan-500', component: BackupSettings }
+      { id: 'backup', label: 'النسخ الاحتياطي', icon: Database, color: 'text-cyan-600 dark:text-cyan-400', component: BackupSettings }
     ]
   }
 ];
@@ -157,7 +157,7 @@ SETTINGS_SECTIONS.find(s => s.id === 'customization')?.tabs.push({
   id: 'language',
   label: 'اللغة',
   icon: Globe,
-  color: 'text-purple-500',
+  color: 'text-violet-600 dark:text-violet-400',
   component: LanguageSettings
 });
 
@@ -177,17 +177,17 @@ const Settings: React.FC = () => {
   const CurrentComponent = currentTab?.component || CompanySettings;
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 animate-in fade-in duration-300">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 animate-in fade-in duration-300">
       <div className="flex">
         {/* Sidebar - Desktop */}
-        <aside className={`hidden lg:block ${sidebarOpen ? 'w-64' : 'w-16'} transition-all duration-300 bg-white dark:bg-slate-900 border-e border-gray-100 dark:border-indigo-900/30 min-h-screen sticky top-0`}>
+        <aside className={`hidden lg:block ${sidebarOpen ? 'w-64' : 'w-16'} transition-all duration-300 bg-white dark:bg-slate-900 border-e border-slate-200 dark:border-slate-800 min-h-screen sticky top-0`}>
           <div className="p-4">
             {/* Header */}
             <div className="flex items-center justify-between mb-6">
               {sidebarOpen && (
                 <div>
-                  <h1 className="text-lg font-black text-gray-900 dark:text-gray-100">الإعدادات</h1>
-                  <p className="text-[10px] text-gray-500">{activeCompany?.name || 'الشركة'}</p>
+                  <h1 className="text-lg font-black text-slate-900 dark:text-white">الإعدادات</h1>
+                  <p className="text-[10px] text-slate-500">{activeCompany?.name || 'الشركة'}</p>
                 </div>
               )}
               <button
@@ -216,8 +216,8 @@ const Settings: React.FC = () => {
                           setActiveTab(tab.id);
                         }}
                         className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${activeTab === tab.id
-                          ? 'bg-primary text-white shadow-lg shadow-primary/20'
-                          : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                          ? 'active-tab-dynamic scale-[1.02]'
+                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                           }`}
                         title={!sidebarOpen ? tab.label : undefined}
                       >
@@ -251,8 +251,8 @@ const Settings: React.FC = () => {
                         setShowMoreMenu(false);
                       }}
                       className={`flex flex-col items-center gap-1.5 p-3 rounded-xl transition-all ${activeTab === tab.id
-                          ? 'bg-primary/10 text-primary'
-                          : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                        ? 'bg-primary/10 text-primary'
+                        : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
                         }`}
                     >
                       <tab.icon size={20} />
@@ -282,8 +282,8 @@ const Settings: React.FC = () => {
             <button
               onClick={() => setShowMoreMenu(!showMoreMenu)}
               className={`flex flex-col items-center gap-1 px-3 py-2 rounded-xl text-[10px] font-bold flex-shrink-0 transition-all ${showMoreMenu || allTabs.slice(5).some(t => t.id === activeTab)
-                  ? 'bg-primary/10 text-primary'
-                  : 'text-gray-400'
+                ? 'bg-primary/10 text-primary'
+                : 'text-gray-400'
                 }`}
             >
               <Menu size={18} />
@@ -295,7 +295,7 @@ const Settings: React.FC = () => {
         {/* Main Content */}
         <main className="flex-1 min-w-0 pb-24 lg:pb-8">
           {/* Top Bar */}
-          <div className="sticky top-0 z-40 bg-gray-50/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-100 dark:border-indigo-900/30 px-6 py-4">
+          <div className="sticky top-0 z-40 bg-slate-50/80 dark:bg-slate-950/80 backdrop-blur-xl border-b border-slate-200 dark:border-slate-800 px-6 py-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 {currentTab && (

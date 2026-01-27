@@ -78,9 +78,11 @@ export const suppliersService = {
      */
     async createSupplier(companyId: string, supplier: Omit<Supplier, 'id' | 'createdAt' | 'updatedAt'>): Promise<Supplier | null> {
         try {
-            const payload: Insert<'partners'> = {
+            const nameToUse = supplier.companyName || supplier.contactName || 'New Supplier';
+            const payload: Insert<Partner> = {
                 company_id: companyId,
-                name_ar: supplier.companyName || supplier.contactName || 'New Supplier',
+                name: nameToUse, // ✅ FIXED: Set the 'name' column which is NOT NULL
+                name_ar: nameToUse,
                 phone: supplier.phone,
                 email: supplier.email,
                 address: supplier.address,
@@ -98,13 +100,16 @@ export const suppliersService = {
                 .single();
 
             if (error) {
-                console.error('❌ Supabase Error in createSupplier:', error);
+                if (error.code === '23505') {
+                    console.error('❌ Duplicate supplier name:', nameToUse);
+                }
+                console.error('❌ Supabase Error in createSupplier:', JSON.stringify(error, null, 2));
                 return null;
             }
 
             return mapToSupplier(data);
-        } catch (error) {
-            console.error('❌ Exception in createSupplier:', error);
+        } catch (error: any) {
+            console.error('❌ Exception in createSupplier:', error?.message || error);
             return null;
         }
     },
@@ -114,7 +119,7 @@ export const suppliersService = {
      */
     async updateSupplier(id: string, updates: Partial<Supplier>): Promise<Supplier | null> {
         try {
-            const updateData: Update<'partners'> = { updated_at: new Date().toISOString() };
+            const updateData: Update<Partner> = { updated_at: new Date().toISOString() };
 
             if (updates.companyName !== undefined) {
                 updateData.name_ar = updates.companyName;
@@ -153,7 +158,7 @@ export const suppliersService = {
         try {
             const { error } = await (supabase as any)
                 .from('partners')
-                .update({ is_active: false, updated_at: new Date().toISOString() } as Update<'partners'>)
+                .update({ is_active: false, updated_at: new Date().toISOString() } as Update<Partner>)
                 .eq('id', id);
 
             if (error) return false;
@@ -176,7 +181,7 @@ export const suppliersService = {
 
             const { error } = await (supabase as any)
                 .from('partners')
-                .update({ current_balance: newBalance, updated_at: new Date().toISOString() } as Update<'partners'>)
+                .update({ current_balance: newBalance, updated_at: new Date().toISOString() } as Update<Partner>)
                 .eq('id', id);
 
             if (error) return false;

@@ -77,10 +77,10 @@ const SettingsInput: React.FC<SettingsInputProps> = ({
                         ${Icon ? 'ps-10' : ''}
                         ${error
                             ? 'border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-900/20 focus:ring-red-500'
-                            : 'border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 focus:ring-primary'}
-                        focus:outline-none focus:ring-2 focus:ring-opacity-50
-                        text-gray-900 dark:text-gray-100
-                        placeholder:text-gray-400 dark:placeholder:text-gray-500
+                            : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 focus:border-primary focus:ring-primary'}
+                        focus:outline-none focus:ring-2 focus:ring-opacity-20
+                        text-slate-900 dark:text-slate-100
+                        placeholder:text-slate-400 dark:placeholder:text-slate-500
                         disabled:opacity-50 disabled:cursor-not-allowed
                     `}
                 />

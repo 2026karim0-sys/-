@@ -18,8 +18,8 @@ const ExpenseRow = React.memo(({ row, idx, onDelete, onEdit }: { row: Expense; i
       <span className="px-2 py-0.5 bg-rose-50 dark:bg-rose-900/20 text-rose-600 rounded text-[9px] font-black">{row.category}</span>
     </td>
     <td className="p-3 border border-slate-100 dark:border-slate-800 font-bold truncate max-w-[200px]">{row.description}</td>
-    <td className="p-3 border border-slate-100 dark:border-slate-800 text-center tabular-nums text-slate-400 font-bold">{row.tax.toLocaleString()}</td>
-    <td className="p-3 border border-slate-100 dark:border-slate-800 text-center font-black text-rose-600 tabular-nums">{row.total.toLocaleString()} SAR</td>
+    <td className="p-3 border border-slate-100 dark:border-slate-800 text-center tabular-nums text-slate-400 font-bold">{(row.tax || 0).toLocaleString()}</td>
+    <td className="p-3 border border-slate-100 dark:border-slate-800 text-center font-black text-rose-600 tabular-nums">{(row.total || 0).toLocaleString()} {row.currency}</td>
     <td className="p-2 text-center border border-slate-100 dark:border-slate-800">
       <div className="flex gap-1 justify-center">
         {onEdit && (

@@ -31,24 +31,55 @@ export const SalesService = {
         const from = (page - 1) * limit;
         const to = from + limit - 1;
 
+        try {
+            // Try with joins first
+            const { data, error, count } = await supabase
+                .from('sales')
+                .select(`
+                    *,
+                    customer:partners!customer_id(name, name_ar),
+                    warehouse:warehouses(name)
+                `, { count: 'exact' })
+                .eq('company_id', companyId)
+                .order('date', { ascending: false })
+                .range(from, to);
+
+            if (error) {
+                console.warn('⚠️ Sales query with joins failed, trying simpler query:', error.message);
+                return this.getSalesSimple(companyId, page, limit);
+            }
+
+            return { data: data as unknown as Sale[], count: count || 0 };
+        } catch (err) {
+            console.error('Error fetching sales:', err);
+            return this.getSalesSimple(companyId, page, limit);
+        }
+    },
+
+    /**
+     * جلب المبيعات بدون joins (fallback)
+     */
+    async getSalesSimple(companyId: string, page = 1, limit = 50): Promise<{ data: Sale[], count: number }> {
+        const from = (page - 1) * limit;
+        const to = from + limit - 1;
+
         const { data, error, count } = await supabase
             .from('sales')
-            .select(`
-                *,
-                customer:partners(name),
-                warehouse:warehouses(name)
-            `, { count: 'exact' })
+            .select('*', { count: 'exact' })
             .eq('company_id', companyId)
             .order('date', { ascending: false })
             .range(from, to);
 
         if (error) {
-            console.error('Error fetching sales:', JSON.stringify(error, null, 2));
-            console.error('Error details:', error.message, error.details, error.hint);
-            throw error;
+            console.error('Error fetching sales (simple):', error);
+            return { data: [], count: 0 };
         }
 
-        return { data: data as unknown as Sale[], count: count || 0 };
+        // Map without customer name (will show 'عميل' as fallback)
+        return {
+            data: (data || []).map(s => ({ ...s, customer: { name: 'عميل' } })) as unknown as Sale[],
+            count: count || 0
+        };
     },
 
     /**
@@ -81,55 +112,63 @@ export const SalesService = {
         itemsData: Omit<SaleItemInsert, 'sale_id'>[],
         context: { userId: string; companyId: string }
     ): Promise<Sale | null> {
-        // 1. Insert Header
-        const { data: sale, error: saleError } = await supabase
-            .from('sales')
-            .insert({
-                ...saleData,
+        try {
+            // Prepare Payload for RPC
+            const payloadHeader = {
                 company_id: context.companyId,
-                created_by: context.userId
-            })
-            .select()
-            .single();
+                created_by: context.userId,
+                // Invoice Number is generated on server, but we can pass a suggestion or let server decide
+                // For RPC: we don't pass 'invoice_number' if we want auto-generation, 
+                // but our current RPC signature accepts a JSONB which we unpack.
+                // Let's rely on the RPC to generate it to be safe.
+                date: saleData.date,
+                customer_id: saleData.customer_id,
+                warehouse_id: saleData.warehouse_id,
+                subtotal: Number(saleData.subtotal || 0),
+                tax_total: Number(saleData.tax_total || 0),
+                discount_total: Number(saleData.discount_total || 0),
+                grand_total: Number(saleData.grand_total || 0),
+                paid_amount: Number(saleData.paid_amount || 0),
+                payment_method: saleData.payment_method || 'cash',
+                status: saleData.status || 'posted', // Default to posted if via RPC
+                notes: saleData.notes,
+                currency_code: saleData.currency_code || 'SAR',
+                exchange_rate: Number(saleData.exchange_rate || 1)
+            };
 
-        if (saleError || !sale) {
-            console.error('Error creating sale header:', saleError);
-            throw saleError;
-        }
-
-        // 2. Insert Items
-        if (itemsData.length > 0) {
-            const itemsWithSaleId = itemsData.map(item => ({
-                ...item,
-                sale_id: sale.id
+            const payloadItems = itemsData.map(item => ({
+                product_id: item.product_id,
+                product_name: item.product_name,
+                quantity: Number(item.quantity),
+                unit_price: Number(item.unit_price),
+                tax_rate: Number(item.tax_rate || 0),
+                total: Number(item.total || 0)
             }));
 
-            const { error: itemsError } = await supabase
-                .from('sale_items')
-                .insert(itemsWithSaleId);
+            // Call RPC
+            const { data, error } = await supabase.rpc('create_sale_transaction', {
+                sale_data: payloadHeader,
+                items_data: payloadItems
+            });
 
-            if (itemsError) {
-                console.error('Error creating sale items:', itemsError);
-                // Optional: Rollback generic strategy (delete sale)
-                await supabase.from('sales').delete().eq('id', sale.id);
-                throw itemsError;
+            if (error) {
+                console.error('RPC create_sale_transaction failed:', error);
+                throw error;
             }
+
+            // Success
+            if (data && (data as any).success) {
+                const newId = (data as any).id;
+                console.log('✅ Sale created via RPC:', newId);
+                return this.getSaleById(newId);
+            } else {
+                throw new Error((data as any)?.error || 'Unknown RPC error');
+            }
+
+        } catch (error) {
+            console.error('Error creating sale (RPC):', error);
+            throw error;
         }
-
-        // 3. Log Activity
-        ActivityLogger.log({
-            action: 'create',
-            entityType: 'sale',
-            entityId: sale.id,
-            entityName: `فاتورة ${sale.invoice_number}`,
-            userId: context.userId,
-            userName: '', // ActivityLogger requires userName
-            organizationId: context.companyId,
-            branchId: sale.warehouse_id || '',
-            newData: { sale, itemsCount: itemsData.length }
-        });
-
-        return this.getSaleById(sale.id);
     },
 
     /**

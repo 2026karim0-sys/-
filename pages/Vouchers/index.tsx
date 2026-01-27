@@ -198,16 +198,23 @@ const Vouchers: React.FC = () => {
         setShowPaymentModal(true);
     };
 
-    // فلترة السندات
-    const filteredReceipts = receiptVouchers.filter(v =>
-        (v.customerName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (v.voucherNumber || '').toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    // فلترة العملة (تفاعلية من البطاقات)
+    const [activeCurrencyFilter, setActiveCurrencyFilter] = useState<'ALL' | 'SAR' | 'YER' | 'OMR'>('ALL');
 
-    const filteredPayments = paymentVouchers.filter(v =>
-        (v.supplierName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (v.voucherNumber || '').toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    // فلترة السندات
+    const filteredReceipts = receiptVouchers.filter(v => {
+        const matchesSearch = (v.customerName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (v.voucherNumber || '').toLowerCase().includes(searchTerm.toLowerCase());
+        const matchesCurrency = activeCurrencyFilter === 'ALL' || (v.currency || 'SAR') === activeCurrencyFilter;
+        return matchesSearch && matchesCurrency;
+    });
+
+    const filteredPayments = paymentVouchers.filter(v => {
+        const matchesSearch = (v.supplierName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (v.voucherNumber || '').toLowerCase().includes(searchTerm.toLowerCase());
+        const matchesCurrency = activeCurrencyFilter === 'ALL' || (v.currency || 'SAR') === activeCurrencyFilter;
+        return matchesSearch && matchesCurrency;
+    });
 
     return (
         <div className="space-y-6">
@@ -218,6 +225,18 @@ const Vouchers: React.FC = () => {
                 onAddPayment={() => setShowPaymentModal(true)}
             />
 
+            {/* DEBUG PANEL - DIAGNOSTICS */}
+            <div className="p-4 bg-orange-50 border border-orange-200 rounded-lg text-xs font-mono text-orange-900">
+                <h3 className="font-bold underline mb-2">Debug Info (السندات)</h3>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                    <div>Receipts: <strong>{receiptVouchers.length}</strong></div>
+                    <div>Payments: <strong>{paymentVouchers.length}</strong></div>
+                    <div>Active Filter: <strong>{activeCurrencyFilter}</strong></div>
+                    <div>Filtered Receipts: <strong>{filteredReceipts.length}</strong></div>
+                </div>
+            </div>
+
+            {/* الإحصائيات */}
             {/* الإحصائيات */}
             <VoucherStats
                 theme={theme}
@@ -226,6 +245,8 @@ const Vouchers: React.FC = () => {
                 getTotalPayments={getTotalPayments}
                 receiptCount={receiptVouchers.length}
                 paymentCount={paymentVouchers.length}
+                activeFilter={activeCurrencyFilter}
+                onFilterChange={setActiveCurrencyFilter}
             />
 
             {/* التبويبات */}

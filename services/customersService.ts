@@ -11,7 +11,7 @@ import { Customer } from '../types';
 // تحويل بيانات Supabase لنوع Customer
 const mapToCustomer = (data: Partner): Customer => ({
     id: data.id,
-    name: data.name || data.name_ar, // الاسم المسؤول
+    name: data.name || data.name_ar || '', // الاسم المسؤول
     companyName: data.name || data.name_ar, // اسم الشركة / المؤسسة
     phone: data.phone || '',
     email: data.email || '',
@@ -99,15 +99,16 @@ export const customersService = {
             // Ensure name is not empty
             const nameToUse = customer.companyName || customer.name || 'New Customer';
 
-            const payload: Insert<'partners'> = {
+            const payload: Insert<Partner> = {
                 company_id: companyId,
-                name_ar: nameToUse,
+                name: nameToUse, // ✅ FIXED: Set the 'name' column which is NOT NULL
+                name_ar: nameToUse, // Also set name_ar mostly for display in Arabic interface
                 phone: customer.phone,
                 email: customer.email,
                 address: customer.address,
                 type: 'customer',
                 current_balance: customer.balance || 0,
-                tax_number: (customer as any).taxNumber || '', // Cast to any if type def misses it
+                tax_number: (customer as any).taxNumber || '',
                 is_active: customer.isActive !== false
             };
 
@@ -120,7 +121,12 @@ export const customersService = {
                 .single();
 
             if (error) {
-                console.error('❌ Supabase error creating customer:', error);
+                if (error.code === '23505') {
+                    console.error('❌ Duplicate customer name:', nameToUse);
+                    // You might want to throw or return a specific error flag, but for now log it.
+                    // The UI should ideally catch this.
+                }
+                console.error('❌ Supabase error creating customer:', JSON.stringify(error, null, 2));
                 return null;
             }
 
@@ -142,7 +148,7 @@ export const customersService = {
      */
     async update(id: string, updates: Partial<Customer>): Promise<Customer | null> {
         try {
-            const updateData: Update<'partners'> = { updated_at: new Date().toISOString() };
+            const updateData: Update<Partner> = { updated_at: new Date().toISOString() };
             // if (updates.name !== undefined) updateData.contact_person = updates.name; // Removed
             if (updates.companyName !== undefined) updateData.name_ar = updates.companyName;
             if (updates.phone !== undefined) updateData.phone = updates.phone;
@@ -178,7 +184,7 @@ export const customersService = {
         try {
             const { error } = await (supabase as any)
                 .from('partners')
-                .update({ is_active: false, updated_at: new Date().toISOString() } as Update<'partners'>)
+                .update({ is_active: false, updated_at: new Date().toISOString() } as Update<Partner>)
                 .eq('id', id);
 
             if (error) {
@@ -205,7 +211,7 @@ export const customersService = {
 
             const { error } = await (supabase as any)
                 .from('partners')
-                .update({ current_balance: newBalance, updated_at: new Date().toISOString() } as Update<'partners'>)
+                .update({ current_balance: newBalance, updated_at: new Date().toISOString() } as Update<Partner>)
                 .eq('id', id);
 
             if (error) {

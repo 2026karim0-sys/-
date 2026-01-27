@@ -4,7 +4,7 @@ import { useFinance } from '../../context/FinanceContext';
 import { useSales } from '../../context/SalesContext';
 import { usePurchases } from '../../context/PurchasesContext';
 import { useApp } from '../../context/AppContext';
-import { useOrganization } from '../../context/OrganizationContext';
+import { useCompany } from '../../context/CompanyContext';
 import { AutoJournalService } from '../../services/autoJournalService';
 import Card from '../UI/Card';
 import Button from '../UI/Button';
@@ -26,7 +26,7 @@ const ClosingAccounts: React.FC = () => {
     const { sales } = useSales();
     const { purchases } = usePurchases();
     const { showNotification, user } = useApp();
-    const { company } = useOrganization();
+    const { activeCompany: company } = useCompany();
 
     const [activeClosing, setActiveClosing] = useState<ClosingType>('trading');
     const [isClosing, setIsClosing] = useState(false);

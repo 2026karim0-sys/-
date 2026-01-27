@@ -137,7 +137,7 @@ const CurrencyManager: React.FC = () => {
                 actions={
                     <button
                         onClick={() => setShowAddCurrency(true)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-white text-xs font-bold rounded-lg hover:bg-primary/90 transition-colors"
+                        className="flex items-center gap-1.5 px-3 py-1.5 btn-primary-dynamic text-xs font-bold rounded-lg transition-colors"
                     >
                         <Plus size={14} />
                         إضافة عملة
@@ -149,15 +149,15 @@ const CurrencyManager: React.FC = () => {
                         <div
                             key={currency.code}
                             className={`flex items-center justify-between p-4 rounded-2xl border transition-all ${currency.isDefault
-                                    ? 'border-primary/30 bg-primary/5'
-                                    : 'border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700'
+                                ? 'border-primary/30 bg-primary/5 shadow-soft'
+                                : 'border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:hover:border-slate-700 bg-white dark:bg-slate-900'
                                 } ${!currency.isActive ? 'opacity-50' : ''}`}
                         >
                             <div className="flex items-center gap-4">
                                 {/* Currency Symbol */}
                                 <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-xl font-bold ${currency.isDefault
-                                        ? 'bg-primary text-white'
-                                        : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
+                                    ? 'bg-primary text-white'
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
                                     }`}>
                                     {currency.symbol}
                                 </div>
@@ -165,10 +165,10 @@ const CurrencyManager: React.FC = () => {
                                 {/* Currency Info */}
                                 <div>
                                     <div className="flex items-center gap-2">
-                                        <span className="text-sm font-black text-gray-900 dark:text-gray-100">
+                                        <span className="text-sm font-black text-slate-900 dark:text-white">
                                             {language === 'ar' ? currency.nameAr : currency.nameEn}
                                         </span>
-                                        <span className="text-xs font-mono text-gray-500 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded">
+                                        <span className="text-xs font-mono text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
                                             {currency.code}
                                         </span>
                                         {currency.isDefault && (
@@ -246,12 +246,12 @@ const CurrencyManager: React.FC = () => {
                                 return rate ? (
                                     <div
                                         key={`${fromCurrency.code}-${toCurrency.code}`}
-                                        className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800"
+                                        className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 shadow-soft"
                                     >
                                         <div className="flex items-center justify-between mb-2">
-                                            <div className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-gray-100">
+                                            <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
                                                 <span>{fromCurrency.code}</span>
-                                                <ArrowRightLeft size={14} className="text-gray-400" />
+                                                <ArrowRightLeft size={14} className="text-slate-400" />
                                                 <span>{toCurrency.code}</span>
                                             </div>
                                             <TrendingUp size={14} className="text-green-500" />
@@ -390,7 +390,7 @@ const CurrencyManager: React.FC = () => {
                             </button>
                             <button
                                 onClick={handleAddCurrency}
-                                className="flex-1 px-4 py-2.5 bg-primary text-white rounded-xl text-sm font-bold hover:bg-primary/90 transition-colors"
+                                className="flex-1 px-4 py-2.5 btn-primary-dynamic rounded-xl text-sm font-bold transition-colors"
                             >
                                 إضافة
                             </button>
@@ -524,7 +524,7 @@ const CurrencyManager: React.FC = () => {
                             </button>
                             <button
                                 onClick={handleUpdateCurrency}
-                                className="flex-1 px-4 py-2.5 bg-primary text-white rounded-xl text-sm font-bold hover:bg-primary/90 transition-colors"
+                                className="flex-1 px-4 py-2.5 btn-primary-dynamic rounded-xl text-sm font-bold transition-colors"
                             >
                                 حفظ التعديلات
                             </button>
